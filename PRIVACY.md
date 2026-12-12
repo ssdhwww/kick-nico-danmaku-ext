@@ -1,0 +1,79 @@
+# プライバシーポリシー / Privacy Policy
+
+**Kick ニコ生風弾幕**（Chrome 拡張機能）
+
+最終更新日：2026 年 12 月 12 日
+
+---
+
+## 日本語
+
+### 収集する情報
+
+本拡張機能は、ユーザーの個人情報を**一切収集しません**。また、外部のサーバー（開発者のサーバーや第三者のサービスを含む）にデータを送信することもありません。
+
+- ログイン情報、Cookie、Kick のアカウント情報は読み取りません
+- 閲覧履歴やほかのウェブサイトの内容にはアクセスしません
+- アクセス解析、広告、トラッキングのコードは含まれていません
+
+### 拡張機能が行う通信
+
+本拡張機能は kick.com の配信ページでのみ動作し、弾幕を表示するために次の Kick の公開サービスとだけ通信します。
+
+- チャンネルとチャットルームの ID の取得（`kick.com`）
+- 公開チャットの受信（`web.kick.com`、`realtime.*.platform.kick.com`）
+- エモート画像の取得（`files.kick.com`）
+
+受け取ったチャットは、その場で動画の上に表示するだけで、保存も転送もしません。
+
+### 端末に保存する情報
+
+弾幕のオン／オフ、フォント、サイズ、速度、不透明度、エモートの表示方法、落とすキーワードなどの**表示設定**のみを `chrome.storage.sync` に保存します。Chrome の同期をオンにしている場合、この設定は同じ Google アカウントでログインしているほかの Chrome にも同期されますが、開発者がこの情報を見ることはできません。
+
+### 第三者への提供
+
+ユーザーデータを収集しないため、第三者への販売・譲渡・共有は行いません。
+
+### お問い合わせ
+
+ご質問は GitHub の Issues からお寄せください：
+https://github.com/ssdhwww/kick-nico-danmaku-ext/issues
+
+本拡張機能は非公式のものであり、Kick およびニコニコ（株式会社ドワンゴ）とは一切関係ありません。
+
+---
+
+## English
+
+### Information we collect
+
+This extension does **not collect any personal information**, and it does not send any data to external servers (including the developer's servers or any third-party service).
+
+- It does not read login credentials, cookies, or Kick account information
+- It does not access browsing history or the content of other websites
+- It contains no analytics, advertising, or tracking code
+
+### Network requests made by the extension
+
+The extension runs only on kick.com channel pages. To display the comments, it talks only to these public Kick services:
+
+- Looking up the channel and chatroom IDs (`kick.com`)
+- Receiving the public chat (`web.kick.com`, `realtime.*.platform.kick.com`)
+- Loading emote images (`files.kick.com`)
+
+Chat messages are displayed over the video as they arrive and are never stored or forwarded.
+
+### Information stored on your device
+
+Only your **display settings** (on/off, font, size, speed, opacity, emote mode, falling keywords, and similar) are saved in `chrome.storage.sync`. If Chrome sync is on, these settings sync to your other Chrome browsers signed in to the same Google account; the developer cannot see them.
+
+### Sharing with third parties
+
+Because no user data is collected, none is sold, transferred, or shared with third parties.
+
+### Contact
+
+Please open an issue on GitHub:
+https://github.com/ssdhwww/kick-nico-danmaku-ext/issues
+
+This is an unofficial extension and is not affiliated with Kick or niconico (DWANGO Co., Ltd.).
