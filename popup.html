@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Kick ニコ生風弾幕</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <img src="icons/icon48.png" alt="" width="28" height="28">
+  <div class="ttl"><b>Kick ニコ生風弾幕</b><span id="ver"></span></div>
+  <label class="switch"><input type="checkbox" id="enabled"><span>弾幕</span></label>
+</header>
+
+<div class="status">
+  <div><span class="k">チャンネル</span> <b id="stChannel">-</b></div>
+  <div><span class="k">状態</span> <span id="stConn" class="badge">-</span> <span class="k">受信</span> <b id="stCount">0</b></div>
+</div>
+
+<div class="row">
+  <button id="btnTest" class="primary">Test ニコ生演出</button>
+  <button id="btnReset">Reset defaults</button>
+</div>
+
+<section>
+  <div class="row">
+    <span class="lbl">スタイル</span>
+    <button class="stylepreset" data-style="classic">王道ニコ生</button>
+    <button class="stylepreset" data-style="readable">見やすさ重視</button>
+  </div>
+  <div class="row">
+    <label class="ck"><input type="checkbox" id="tierGate"> ランク連動 (VIP/サブスク優先)</label>
+  </div>
+  <div class="row">
+    <label class="ck"><input type="checkbox" id="autoNico"> 自動ニコ生コマンド演出 (色・大小・上下)</label>
+  </div>
+  <div class="row">
+    <label class="ck"><input type="checkbox" id="roleColor"> 配信者/モデレーター等を色付きue/shita表示</label>
+  </div>
+  <div class="row">
+    <label class="ck"><input type="checkbox" id="hype"> ランダム強弱・奥行き（ランク連動OFF時）</label>
+  </div>
+</section>
+
+<section>
+  <div class="row">
+    <label class="lbl" for="font">フォント</label>
+    <select id="font">
+      <option value="gothic">ゴシック (標準/defont)</option>
+      <option value="mincho">明朝 (mincho)</option>
+      <option value="maru">丸ゴシック (gothic)</option>
+      <option value="mspgothic">MS Pゴシック風</option>
+    </select>
+  </div>
+  <div class="row">
+    <label class="lbl" for="area">表示エリア</label>
+    <select id="area">
+      <option value="100">100%</option>
+      <option value="75">75%</option>
+      <option value="50">50%</option>
+    </select>
+    <label class="lbl" for="outline">縁取り</label>
+    <select id="outline">
+      <option value="nico">ニコ生標準(影)</option>
+      <option value="edge">くっきり縁取り</option>
+      <option value="light">薄め</option>
+    </select>
+  </div>
+  <div class="row"><label class="sl">サイズ <input type="range" id="size" min="0.6" max="1.6" step="0.05"><span id="v_size"></span></label></div>
+  <div class="row"><label class="sl">速度(秒数) <input type="range" id="dur" min="2" max="10" step="0.5"><span id="v_dur"></span></label></div>
+  <div class="row"><label class="sl">不透明度 <input type="range" id="opacity" min="0.1" max="1" step="0.05"><span id="v_opacity"></span></label></div>
+  <div class="row"><label class="sl">最大同時表示 <input type="range" id="max" min="10" max="120" step="5"><span id="v_max"></span></label></div>
+</section>
+
+<section>
+  <div class="row">
+    <label class="lbl" for="emoteMode">エモート</label>
+    <select id="emoteMode">
+      <option value="fall">上から降る</option>
+      <option value="scroll">横に流す</option>
+      <option value="off">OFF</option>
+    </select>
+    <label class="lbl" for="physics">底に積もる(物理)</label>
+    <select id="physics"><option value="on">ON</option><option value="off">OFF</option></select>
+  </div>
+  <div class="row"><label class="sl">エモートサイズ <input type="range" id="emoteSize" min="32" max="160" step="2"><span id="v_emoteSize"></span></label></div>
+  <div class="row"><label class="sl">落下速度 <input type="range" id="emoteSpeed" min="0.5" max="2" step="0.1"><span id="v_emoteSpeed"></span></label></div>
+  <div class="row"><label class="sl">積もる秒数 <input type="range" id="pile" min="3" max="20" step="1"><span id="v_pile"></span></label></div>
+  <div class="row"><label class="sl">落ちるコメント <input type="text" id="fallWords" placeholder="例: www, 草"></label></div>
+</section>
+
+<footer id="msg">kick.com のチャンネルページで動作します</footer>
+<script src="popup.js"></script>
+</body>
+</html>

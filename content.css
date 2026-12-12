@@ -1,0 +1,30 @@
+/* Kick ニコ生風弾幕 - overlay styles (scoped to #knd-root) */
+#knd-root {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none !important;
+  z-index: 40;
+  contain: layout style;
+}
+#knd-root .knd-layer { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; }
+#knd-root .knd-fx { z-index: 4; }   /* emotes: above video, strictly BELOW all text danmaku */
+#knd-root .knd-text { z-index: 5; } /* text danmaku (children use z-index for depth layering) */
+
+/* ---- niconico-style comment text ---- */
+#knd-root .d { position: absolute; left: 0; top: 0; white-space: pre; transform-origin: 50% 50%; line-height: 1.15; font-weight: 600;
+     user-select: none; will-change: transform; letter-spacing: 0.01em; }
+#knd-root .font-gothic  .d { font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "YuGothic", "Noto Sans JP", "MS PGothic", "ＭＳ Ｐゴシック", Meiryo, sans-serif; font-weight: 600; }
+#knd-root .font-mincho  .d { font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "MS PMincho", "ＭＳ Ｐ明朝", serif; font-weight: 600; }
+#knd-root .font-maru    .d { font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "Zen Maru Gothic", "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 600; }
+#knd-root .font-mspgothic .d { font-family: "MS PGothic", "ＭＳ Ｐゴシック", "MS Gothic", "Osaka", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; font-weight: 700; }
+/* outline styles: nico default = subtle dark shadow, not a chunky stroke */
+#knd-root .ol-nico   .d { text-shadow: 1px 1px 1px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.85), -1px 0 1px rgba(0,0,0,.6), 0 -1px 1px rgba(0,0,0,.6); }
+#knd-root .ol-edge   .d { -webkit-text-stroke: 1px #000; paint-order: stroke fill;
+                text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+#knd-root .ol-light  .d { text-shadow: 1px 1px 2px rgba(0,0,0,.7); }
+#knd-root .d img.em { height: 1.2em; vertical-align: -0.22em; margin: 0 1px; }
+
+/* ---- falling emotes ---- */
+#knd-root .fe { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+#knd-root .fe img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+#knd-root .fe .fb { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: #fff; font-size: 30%; text-align: center; text-shadow: 1px 1px 2px #000; }

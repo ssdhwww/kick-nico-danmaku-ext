@@ -1,0 +1,31 @@
+* { box-sizing: border-box; }
+body { width: 360px; margin: 0; padding: 10px 12px 8px; background: #0e0e10; color: #efeff1;
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+header img { border-radius: 6px; }
+.ttl { flex: 1; display: flex; flex-direction: column; }
+.ttl b { font-size: 14px; }
+.ttl span { font-size: 10px; color: #adadb8; }
+.switch { display: flex; align-items: center; gap: 4px; font-weight: 700; color: #53fc18; cursor: pointer; }
+.switch input { width: 16px; height: 16px; accent-color: #53fc18; }
+.status { background: #18181b; border: 1px solid #2f2f35; border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 2px; }
+.k { color: #adadb8; font-size: 11px; }
+.badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #333; }
+.badge.ok { background: #1f5f0a; color: #d9ffd0; }
+.badge.warn { background: #6b4b00; color: #ffe9b0; }
+.badge.err { background: #6b1010; color: #ffd0d0; }
+section { border-top: 1px dashed #2a2a30; padding-top: 6px; margin-top: 6px; }
+.row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.lbl { font-size: 12px; color: #adadb8; }
+button, select { background: #26262c; color: #efeff1; border: 1px solid #3a3a42; border-radius: 6px; padding: 5px 8px; font-size: 12px; }
+button { cursor: pointer; }
+button:hover { background: #32323a; }
+button.primary { background: #3a2f7a; border-color: #5a4bb0; font-weight: 700; }
+button.stylepreset.active { border-color: #53fc18; color: #53fc18; }
+label.ck { font-size: 12px; color: #d8d8de; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+label.ck input { accent-color: #53fc18; }
+label.sl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #adadb8; width: 100%; }
+label.sl input[type=range] { flex: 1; accent-color: #53fc18; }
+label.sl span { min-width: 44px; text-align: right; color: #efeff1; }
+footer { margin-top: 8px; font-size: 11px; color: #adadb8; }
+label.sl input[type=text] { flex: 1; background: #26262c; color: #efeff1; border: 1px solid #3a3a42; border-radius: 6px; padding: 5px 8px; font-size: 12px; }
