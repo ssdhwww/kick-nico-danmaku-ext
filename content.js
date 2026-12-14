@@ -28,7 +28,7 @@
     settings.size = clamp(num(settings.size, 1), 0.6, 1.6);
     settings.dur = clamp(num(settings.dur, 4), 2, 10);
     settings.opacity = clamp(num(settings.opacity, 1), 0.1, 1);
-    settings.max = clamp(num(settings.max, 50), 10, 120);
+    settings.max = clamp(num(settings.max, 50), 10, 160);
     settings.area = [50, 75, 100].includes(+settings.area) ? +settings.area : 100;
     settings.emoteSize = clamp(num(settings.emoteSize, 68), 32, 160);
     settings.emoteSpeed = clamp(num(settings.emoteSpeed, 1), 0.5, 2);

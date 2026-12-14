@@ -8,7 +8,11 @@
   };
   const STYLE_PRESETS = {
     classic:  { font: "gothic",    area: 100, outline: "nico",  size: 1.0,  dur: 4, opacity: 1.0,  max: 50 },
-    readable: { font: "gothic",    area: 75,  outline: "nico",  size: 1.05, dur: 5, opacity: 0.75, max: 40 }
+    readable: { font: "gothic",    area: 75,  outline: "nico",  size: 1.05, dur: 5, opacity: 0.75, max: 40 },
+    // clip-render settings: dur 5, fallWords "", max 140, tierGate off; everything else = shipped defaults
+    clip:     { font: "gothic",    area: 100, outline: "nico",  size: 1.0,  dur: 5, opacity: 1.0,  max: 140,
+                tierGate: false, fallWords: "", emoteMode: "fall", physics: "on", emoteSize: 68, emoteSpeed: 1, pile: 8,
+                autoNico: true, roleColor: true, hype: true }
   };
   const CHECKS = ["enabled", "tierGate", "autoNico", "roleColor", "hype"];
   const SELECTS = ["font", "area", "outline", "emoteMode", "physics"];
