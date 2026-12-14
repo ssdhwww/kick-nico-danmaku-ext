@@ -56,8 +56,7 @@
   // ---------- geometry ----------
   let stageW = 0, stageH = 0, laneH = 30, nLanes = 12, baseFont = 24;
   let lanes = [];   // naka lanes: { start, v, w }
-  let ueSlots = [], shitaSlots = []; // fixed slots: busyUntil (legacy, unused by v3 fixed placement)
-  let activeUe = [], activeShita = []; // v3 pixel-exact nico fixed stacking: { top, bottom, until }
+  let activeUe = [], activeShita = []; // fixed ue/shita comments on screen: { top, bottom, until }
   const unit = () => stageW / 683; // niconico comment canvas is 683x384 (16:9)
 
   function layoutLanes() {
@@ -73,9 +72,6 @@
     const old = lanes;
     lanes = [];
     for (let i = 0; i < nLanes; i++) lanes.push(old[i] || null);
-    const slots = Math.max(1, Math.floor(nLanes / 2));
-    ueSlots = Array.from({length: slots}, (_, i) => ueSlots[i] || 0);
-    shitaSlots = Array.from({length: slots}, (_, i) => shitaSlots[i] || 0);
   }
   window.addEventListener("resize", layoutLanes);
   document.addEventListener("fullscreenchange", () => setTimeout(layoutLanes, 100));
@@ -136,19 +132,17 @@
   // ---------- text danmaku engine ----------
   let activeText = 0;
   const queue = [];
-  // lightweight counters (debug only; nothing reads them in normal use)
-  const stats = { prioQueued: 0, plainQueued: 0, prioLaunched: 0, plainLaunched: 0, droppedPlain: 0, overflow: 0, overflowFixed: 0 };
   const MAX_QUEUE = 120;
 
   function enqueueText(item) {
     if (!settings.enabled) return;
-    item.qt = performance.now();
     if (item.prio) {
-      // high-tier / styled comments go ahead of plain ones and are never evicted
+      // high-tier / styled comments go ahead of plain ones
       let at = queue.findIndex(q => !q.prio); if (at < 0) at = queue.length;
       queue.splice(at, 0, item);
     } else queue.push(item);
-    while (queue.length > MAX_QUEUE) { const k = queue.findIndex(q => !q.prio); if (k < 0) break; queue.splice(k, 1); stats.droppedPlain++; }
+    // full: drop the oldest plain comment, or the oldest priority one if there is no plain one left
+    while (queue.length > MAX_QUEUE) queue.splice(Math.max(0, queue.findIndex(q => !q.prio)), 1);
     pump();
   }
 
@@ -158,7 +152,7 @@
       const it = queue[i];
       if (activeText >= settings.max * 1.15) { i++; continue; }
       if (it.pos === "ue" || it.pos === "shita") {
-        queue.splice(i, 1); launchFixed(it, 0, now);
+        queue.splice(i, 1); launchFixed(it, now);
       } else if (it.free) {
         queue.splice(i, 1); launchNaka(it, -1, now);
       } else {
@@ -174,7 +168,6 @@
   function fontPx(item) { return baseFont * mulOf(item); }
   function laneSpan(item) { return Math.max(1, Math.ceil(mulOf(item) - 0.01)); }
   let zc = 0;
-  const Z_BASE = { back: 100, mid: 300, front: 500, top: 1000 };
 
   function makeTextEl(item) {
     const el = document.createElement("div");
@@ -246,15 +239,13 @@
         sc += (Math.random() - 0.5) * stageW * 0.55;
         if (sc > bestScore) { bestScore = sc; best = i; }
       }
-      stats.overflow = (stats.overflow || 0) + 1;
-      return { overflow: true, idx: best, jitter: (Math.random() - 0.5) * laneH * 0.9 };
+      return { idx: best, jitter: (Math.random() - 0.5) * laneH * 0.9 };
     }
     const k = Math.min(free.length - 1, Math.floor(Math.pow(Math.random(), 1.6) * free.length));
     return free[k];
   }
 
   function launchNaka(item, idx, now, jitter) {
-    if (item.prio) stats.prioLaunched++; else stats.plainLaunched++;
     const el = makeTextEl(item);
     const span = laneSpan(item);
     const px = fontPx(item);
@@ -276,18 +267,6 @@
     waitImages(el, start);
   }
 
-  function pickSlot(pos, now, span) {
-    const arr = pos === "ue" ? ueSlots : shitaSlots;
-    span = Math.min(span || 1, arr.length);
-    // a big fixed comment occupies 2 slots; only use a band if every slot it covers is free
-    for (let i = 0; i + span <= arr.length; i++) {
-      let ok = true;
-      for (let k = 0; k < span && ok; k++) ok = arr[i + k] <= now;
-      if (ok) return i;
-    }
-    return -1;
-  }
-
   const FIXED_DUR_MS = 3000; // ue/shita are fixed for 3 seconds on niconico
   function placeFixed(pos, h, now) {
     const isUe = pos === "ue";
@@ -300,14 +279,14 @@
       while ((a = hits(y))) y = Math.max(y + 1, a.bottom + 2);
       if (y + h > stageH * 0.55) { // top half fully packed -> wrap (nico: overlap the oldest)
         const oldest = list.reduce((m, b) => (!m || b.until < m.until) ? b : m, null);
-        y = oldest ? oldest.top : 4; stats.overflowFixed = (stats.overflowFixed || 0) + 1;
+        y = oldest ? oldest.top : 4;
       }
     } else {
       y = stageH - h - 4;
       while ((a = hits(y))) y = Math.min(y - 1, a.top - h - 2);
       if (y < stageH * 0.45) {
         const oldest = list.reduce((m, b) => (!m || b.until < m.until) ? b : m, null);
-        y = oldest ? oldest.top : stageH - h - 4; stats.overflowFixed = (stats.overflowFixed || 0) + 1;
+        y = oldest ? oldest.top : stageH - h - 4;
       }
     }
     const rec = { top: y, bottom: y + h, until: now + FIXED_DUR_MS };
@@ -315,8 +294,7 @@
     return rec;
   }
 
-  function launchFixed(item, slot, now) {
-    if (item.prio) stats.prioLaunched++; else stats.plainLaunched++;
+  function launchFixed(item, now) {
     const el = makeTextEl(item);
     const px = fontPx(item);
     el.style.visibility = "hidden";
@@ -541,7 +519,7 @@
   function clearDanmaku() {
     if (!overlay) return; // nothing drawn yet
     overlay.innerHTML = ""; fx.innerHTML = ""; activeText = 0; falling = 0; queue.length = 0; bodies.length = 0; measureEl = null;
-    lanes = lanes.map(() => null); ueSlots = ueSlots.map(() => 0); shitaSlots = shitaSlots.map(() => 0); activeUe = []; activeShita = [];
+    lanes = lanes.map(() => null); activeUe = []; activeShita = [];
   }
 
   // ---------- comment log ----------
@@ -728,7 +706,6 @@
       item.mul = SIZE_MUL[cmd.size]; if (cmd.size === "big") item.bold = true;
     }
     item.prio = ti.tier >= 2 || item.pos !== "naka" || item.size === "big" || (item.mul != null && item.mul >= 1.5) || !!(item.color && String(item.color).toLowerCase() !== "#ffffff");
-    if (item.prio) stats.prioQueued++; else stats.plainQueued++;
     enqueueText(item);
   }
 
