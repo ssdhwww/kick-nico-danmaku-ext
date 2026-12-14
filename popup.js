@@ -6,13 +6,17 @@
     emoteMode: "fall", emoteSize: 68, emoteSpeed: 1, physics: "on", pile: 8, fallWords: "", hype: true,
     autoNico: true, tierGate: true, roleColor: true
   };
+  // every preset sets ALL preset-controlled keys (shipped defaults + overrides), so switching presets fully restores them
+  const PRESET_KEYS = ["font", "area", "outline", "size", "dur", "opacity", "max", "emoteMode", "emoteSize", "emoteSpeed",
+    "physics", "pile", "fallWords", "hype", "autoNico", "tierGate", "roleColor"];
+  const PRESET_BASE = {};
+  PRESET_KEYS.forEach(k => { PRESET_BASE[k] = DEFAULTS[k]; });
+  const preset = (over) => Object.assign({}, PRESET_BASE, over);
   const STYLE_PRESETS = {
-    classic:  { font: "gothic",    area: 100, outline: "nico",  size: 1.0,  dur: 4, opacity: 1.0,  max: 50 },
-    readable: { font: "gothic",    area: 75,  outline: "nico",  size: 1.05, dur: 5, opacity: 0.75, max: 40 },
-    // clip-render settings: dur 5, fallWords "", max 140, tierGate off; everything else = shipped defaults
-    clip:     { font: "gothic",    area: 100, outline: "nico",  size: 1.0,  dur: 5, opacity: 1.0,  max: 140,
-                tierGate: false, fallWords: "", emoteMode: "fall", physics: "on", emoteSize: 68, emoteSpeed: 1, pile: 8,
-                autoNico: true, roleColor: true, hype: true }
+    classic:  preset({}),
+    readable: preset({ area: 75, size: 1.05, dur: 5, opacity: 0.75, max: 40 }),
+    // clip-render settings: dur 5, max 140, tierGate off (fallWords "" and the rest are the shipped defaults)
+    clip:     preset({ dur: 5, max: 140, tierGate: false })
   };
   const CHECKS = ["enabled", "tierGate", "autoNico", "roleColor", "hype"];
   const SELECTS = ["font", "area", "outline", "emoteMode", "physics"];
