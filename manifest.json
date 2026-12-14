@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kick ニコ生風弾幕",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Kickのチャットをニコニコ生放送風の弾幕（流れるコメント・上下固定・大小・色）で表示し、エモートは上から降って画面下に積み上がります。",
   "permissions": [
     "storage"
