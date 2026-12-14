@@ -56,7 +56,8 @@
   // ---------- geometry ----------
   let stageW = 0, stageH = 0, laneH = 30, nLanes = 12, baseFont = 24;
   let lanes = [];   // naka lanes: { start, v, w }
-  let ueSlots = [], shitaSlots = []; // fixed slots: busyUntil
+  let ueSlots = [], shitaSlots = []; // fixed slots: busyUntil (legacy, unused by v3 fixed placement)
+  let activeUe = [], activeShita = []; // v3 pixel-exact nico fixed stacking: { top, bottom, until }
   const unit = () => stageW / 683; // niconico comment canvas is 683x384 (16:9)
 
   function layoutLanes() {
@@ -66,7 +67,7 @@
     stageW = r.width; stageH = r.height;
     // ~13-14 lanes of medium text over the full height (tight niconico spacing)
     baseFont = Math.max(11, stageH / 18.6) * settings.size;
-    laneH = baseFont * 1.36;
+    laneH = baseFont * 1.12;
     const areaH = stageH * settings.area / 100;
     nLanes = Math.max(1, Math.floor(areaH / laneH));
     const old = lanes;
@@ -89,7 +90,7 @@
     elementalgreen: "#00CC66", cyan2: "#00CCCC", blue2: "#3399FF", marineblue: "#3399FF", purple2: "#6633CC",
     nobleviolet: "#6633CC", black2: "#666666"
   };
-  const SIZE_MUL = { big: 1.8, medium: 1.0, small: 0.7 };
+  const SIZE_MUL = { big: 1.9, medium: 1.0, small: 0.65 };
 
   function parseCommands(text) {
     const res = { pos: null, size: "medium", sizeSet: false, color: null, font: null, layer: null, text };
@@ -135,30 +136,35 @@
   // ---------- text danmaku engine ----------
   let activeText = 0;
   const queue = [];
-  const MAX_QUEUE = 80;
+  // lightweight counters (debug only; nothing reads them in normal use)
+  const stats = { prioQueued: 0, plainQueued: 0, prioLaunched: 0, plainLaunched: 0, droppedPlain: 0, overflow: 0, overflowFixed: 0 };
+  const MAX_QUEUE = 120;
 
   function enqueueText(item) {
     if (!settings.enabled) return;
-    queue.push(item);
-    while (queue.length > MAX_QUEUE) queue.shift();
+    item.qt = performance.now();
+    if (item.prio) {
+      // high-tier / styled comments go ahead of plain ones and are never evicted
+      let at = queue.findIndex(q => !q.prio); if (at < 0) at = queue.length;
+      queue.splice(at, 0, item);
+    } else queue.push(item);
+    while (queue.length > MAX_QUEUE) { const k = queue.findIndex(q => !q.prio); if (k < 0) break; queue.splice(k, 1); stats.droppedPlain++; }
     pump();
   }
 
   function pump() {
     const now = performance.now();
     for (let i = 0; i < queue.length;) {
-      if (activeText >= settings.max) break;
       const it = queue[i];
+      if (activeText >= settings.max * 1.15) { i++; continue; }
       if (it.pos === "ue" || it.pos === "shita") {
-        const s = pickSlot(it.pos, now, laneSpan(it));
-        if (s < 0) { i++; continue; }
-        queue.splice(i, 1); launchFixed(it, s, now);
+        queue.splice(i, 1); launchFixed(it, 0, now);
       } else if (it.free) {
         queue.splice(i, 1); launchNaka(it, -1, now);
       } else {
         const l = pickLane(now, it);
-        if (l < 0) { i++; continue; }
-        queue.splice(i, 1); launchNaka(it, l, now);
+        queue.splice(i, 1);
+        if (typeof l === "object") launchNaka(it, l.idx, now, l.jitter); else launchNaka(it, l, now);
       }
     }
   }
@@ -175,12 +181,20 @@
     el.className = "d";
     const px = fontPx(item);
     el.style.fontSize = px + "px";
-    el.style.lineHeight = (px * 1.15) + "px";
+    el.style.lineHeight = (px * 1.08) + "px";
     if (item.bold) el.style.fontWeight = "800";
-    const layer = (item.pos === "ue" || item.pos === "shita") ? "top" : (item.layer || "mid");
-    el.style.zIndex = String(Z_BASE[layer] + (zc++ % 99));  // newer comment => in front within its layer
-    el.style.color = item.color || (layer === "back" ? "#e4e4e4" : "#fff");
-    if (layer === "back") el.style.opacity = "0.62";
+    // v3 STRICT nico z-order: white naka 100-199 < colored naka 300-399 < big colored naka 500-599 < ue/shita 800-999 (always opaque)
+    const isFixed = (item.pos === "ue" || item.pos === "shita");
+    const col = item.color ? String(item.color).toLowerCase() : "#ffffff";
+    const isWhite = (col === "#ffffff" || col === "#fff");
+    let zb;
+    if (isFixed) zb = 800 + (zc++ % 200);
+    else if (mulOf(item) >= 1.5) zb = 500 + (zc++ % 100);
+    else if (!isWhite) zb = 300 + (zc++ % 100);
+    else zb = 100 + (zc++ % 100);
+    el.style.zIndex = String(zb);
+    el.style.color = item.color || "#fff";
+    el.style.opacity = "1";
     if (item.font === "mincho") el.style.fontFamily = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS PMincho",serif';
     if (item.font === "gothic") el.style.fontFamily = '"Hiragino Maru Gothic ProN","Zen Maru Gothic","Hiragino Sans",sans-serif';
     if (settings.emoteMode === "scroll") renderInline(el, item.raw);
@@ -223,25 +237,37 @@
       for (let k = 0; k < span && ok; k++) ok = laneFree(i + k, now, vNew, gap);
       if (ok) free.push(i);
     }
-    if (!free.length) return -1;
+    if (!free.length) {
+      // v3 "弾幕墙": every lane busy -> pass 2 overflow. Launch immediately on the least congested band, overlapping existing text (字叠字).
+      let best = 0, bestScore = -1e9;
+      for (let i = 0; i + span <= lanes.length; i++) {
+        let sc = 0;
+        for (let k = 0; k < span; k++) { const L = lanes[i + k]; sc += L ? (L.v > 1e8 ? -stageW : (stageW - L.v * (now - L.start) / 1000 + L.w) * -1) : stageW; }
+        sc += (Math.random() - 0.5) * stageW * 0.55;
+        if (sc > bestScore) { bestScore = sc; best = i; }
+      }
+      stats.overflow = (stats.overflow || 0) + 1;
+      return { overflow: true, idx: best, jitter: (Math.random() - 0.5) * laneH * 0.9 };
+    }
     const k = Math.min(free.length - 1, Math.floor(Math.pow(Math.random(), 1.6) * free.length));
     return free[k];
   }
 
-  function launchNaka(item, idx, now) {
+  function launchNaka(item, idx, now, jitter) {
+    if (item.prio) stats.prioLaunched++; else stats.plainLaunched++;
     const el = makeTextEl(item);
     const span = laneSpan(item);
     const px = fontPx(item);
-    if (idx >= 0) el.style.top = Math.round(idx * laneH + (laneH * span - px * 1.15) / 2) + "px";
-    else el.style.top = Math.round(Math.random() * Math.max(1, stageH * settings.area / 100 - px * 1.2)) + "px"; // depth layer: free placement
+    if (idx >= 0) el.style.top = Math.round(Math.max(0, Math.min(stageH - px * 1.1, idx * laneH + (laneH * span - px * 1.08) / 2 + (jitter || 0)))) + "px";
+    else el.style.top = Math.round(Math.random() * Math.max(1, stageH * settings.area / 100 - px * 1.1)) + "px"; // depth layer: free placement
     overlay.appendChild(el);
     activeText++;
-    if (idx >= 0) for (let k = 0; k < span; k++) lanes[idx + k] = { start: now, v: 1e9, w: 0 };
+    if (idx >= 0 && jitter === undefined) for (let k = 0; k < span; k++) lanes[idx + k] = { start: now, v: 1e9, w: 0 };
     const start = () => {
       const w = el.offsetWidth || px * 2;
       const T = settings.dur;
       const v = (stageW + w) / T;
-      if (idx >= 0) for (let k = 0; k < span; k++) lanes[idx + k] = { start: performance.now(), v, w };
+      if (idx >= 0 && jitter === undefined) for (let k = 0; k < span; k++) lanes[idx + k] = { start: performance.now(), v, w };
       el.animate(
         [{ transform: "translateX(" + stageW + "px)" }, { transform: "translateX(" + (-w) + "px)" }],
         { duration: T * 1000, easing: "linear", fill: "forwards" }
@@ -262,24 +288,53 @@
     return -1;
   }
 
+  const FIXED_DUR_MS = 3000; // ue/shita are fixed for 3 seconds on niconico
+  function placeFixed(pos, h, now) {
+    const isUe = pos === "ue";
+    let list = (isUe ? activeUe : activeShita).filter(a => a.until > now);
+    if (isUe) activeUe = list; else activeShita = list;
+    const hits = (y) => list.find(a => a.top < y + h + 2 && a.bottom > y - 2);
+    let y, a;
+    if (isUe) {
+      y = 4;
+      while ((a = hits(y))) y = Math.max(y + 1, a.bottom + 2);
+      if (y + h > stageH * 0.55) { // top half fully packed -> wrap (nico: overlap the oldest)
+        const oldest = list.reduce((m, b) => (!m || b.until < m.until) ? b : m, null);
+        y = oldest ? oldest.top : 4; stats.overflowFixed = (stats.overflowFixed || 0) + 1;
+      }
+    } else {
+      y = stageH - h - 4;
+      while ((a = hits(y))) y = Math.min(y - 1, a.top - h - 2);
+      if (y < stageH * 0.45) {
+        const oldest = list.reduce((m, b) => (!m || b.until < m.until) ? b : m, null);
+        y = oldest ? oldest.top : stageH - h - 4; stats.overflowFixed = (stats.overflowFixed || 0) + 1;
+      }
+    }
+    const rec = { top: y, bottom: y + h, until: now + FIXED_DUR_MS };
+    list.push(rec);
+    return rec;
+  }
+
   function launchFixed(item, slot, now) {
+    if (item.prio) stats.prioLaunched++; else stats.plainLaunched++;
     const el = makeTextEl(item);
-    const span = laneSpan(item);
-    if (item.pos === "ue") el.style.top = Math.max(2, Math.round(slot * laneH + (laneH - fontPx(item) * 1.15) / 2)) + "px";
-    else el.style.top = Math.round(stageH - (slot + span) * laneH + (laneH - fontPx(item) * 1.15) / 2) + "px";
+    const px = fontPx(item);
     el.style.visibility = "hidden";
+    el.style.top = "0px";
     overlay.appendChild(el);
     activeText++;
-    const arr = item.pos === "ue" ? ueSlots : shitaSlots;
-    for (let k = 0; k < Math.min(span, arr.length - slot); k++) arr[slot + k] = now + 3000;
+    const h = el.offsetHeight || Math.ceil(px * 1.08);
+    const rec = placeFixed(item.pos, h, now);
+    el.style.top = Math.round(rec.top) + "px";
+    const isUe = item.pos === "ue";
+    const drop = () => { if (isUe) activeUe = activeUe.filter(r => r !== rec); else activeShita = activeShita.filter(r => r !== rec); };
     waitImages(el, () => {
       const w = el.offsetWidth;
       if (w > stageW * 0.96) { const sc = stageW * 0.96 / w; el.style.transform = "scale(" + sc + ")"; el.style.transformOrigin = "50% 50%"; }
       el.style.left = Math.round((stageW - w) / 2) + "px";
       el.style.visibility = "visible";
-      // ue/shita are fixed for 3 seconds on niconico
-      const anim = el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: 3000, fill: "forwards" });
-      anim.onfinish = () => { el.remove(); activeText--; pump(); };
+      const anim = el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: FIXED_DUR_MS, fill: "forwards" });
+      anim.onfinish = () => { drop(); el.remove(); activeText--; pump(); };
     });
   }
 
@@ -486,7 +541,7 @@
   function clearDanmaku() {
     if (!overlay) return; // nothing drawn yet
     overlay.innerHTML = ""; fx.innerHTML = ""; activeText = 0; falling = 0; queue.length = 0; bodies.length = 0; measureEl = null;
-    lanes = lanes.map(() => null); ueSlots = ueSlots.map(() => 0); shitaSlots = shitaSlots.map(() => 0);
+    lanes = lanes.map(() => null); ueSlots = ueSlots.map(() => 0); shitaSlots = shitaSlots.map(() => 0); activeUe = []; activeShita = [];
   }
 
   // ---------- comment log ----------
@@ -598,33 +653,31 @@
   // 自動ニコ生コマンド演出: give plain Kick chat the classic nico mix
   // (~68% white medium naka, ~10% small, ~12% big colored naka, ~5% colored shita, ~5% colored ue)
   function autoStyle(item, plain) {
+    // v3 classic nico live mix: ~58% white medium, ~12% white small, ~14% big vivid, ~8% ue/shita, ~8% medium/small colored
     const len = Array.from(plain).length;
     const hype = HYPE_RE.test(plain) || /[!！]$/.test(plain) || len <= 3;
-    const long = len >= 18;
-    let pS = 0.10, pB = 0.12, pSh = 0.05, pU = 0.05;
-    if (hype) { pS = 0.07; pB = 0.20; pSh = 0.08; pU = 0.07; }
-    if (len > 14) { pSh = Math.min(pSh, 0.02); pU = Math.min(pU, 0.02); }
-    else if (long) { pS = 0.14; pB = 0.06; pSh = 0.03; pU = 0.02; }
+    const NV = ["#00F0FF", "#FF1F1F", "#2EE62E", "#FFE800", "#A45CFF", "#FF9900"];
+    let pBig = hype ? 0.17 : 0.13, pFix = hype ? 0.09 : 0.07, pCol = 0.08, pSmW = 0.12;
+    if (len > 14) pFix = 0;
+    if (len > 22) pBig = 0.05;
     const r = Math.random();
-    if (r < pB) {
-      item.size = "big"; item.mul = SIZE_MUL.big; item.bold = true;
-      item.color = pickC(VIVID);
-      item.layer = Math.random() < 0.4 ? "back" : "front";   // some big ones translucent behind, some bold in front
-    } else if (r < pB + pSh) {
-      item.pos = "shita";
-      item.size = Math.random() < 0.7 ? "big" : "medium"; item.mul = SIZE_MUL[item.size]; item.bold = item.size === "big";
-      item.color = pickC(["#00F0FF", "#00F0FF", "#FFE800", "#FFFFFF", "#FF66B2"]);
-    } else if (r < pB + pSh + pU) {
-      item.pos = "ue";
-      item.size = Math.random() < 0.5 ? "big" : "medium"; item.mul = SIZE_MUL[item.size]; item.bold = item.size === "big";
-      item.color = pickC(["#FFE800", "#FF1F1F", "#FFFFFF", "#2EE62E"]);
-    } else if (r < pB + pSh + pU + pS) {
-      item.size = "small"; item.mul = SIZE_MUL.small;
-      item.color = Math.random() < 0.6 ? null : pickC(["#D8D8D8", "#FFE800", "#00F0FF", "#FF66B2"]);
-      item.layer = "back";
+    let c = 0;
+    if (r < (c += pBig)) {
+      item.size = "big"; item.mul = SIZE_MUL.big; item.bold = true; item.color = pickC(NV);
+    } else if (r < (c += pFix)) {
+      item.pos = Math.random() < 0.5 ? "ue" : "shita";
+      item.size = Math.random() < 0.55 ? "big" : "medium"; item.mul = SIZE_MUL[item.size]; item.bold = item.size === "big";
+      item.color = pickC(["#00F0FF", "#FFE800", "#FF1F1F", "#2EE62E", "#00F0FF", "#FFE800"]);
+    } else if (r < (c += pCol)) {
+      if (Math.random() < 0.3) { item.pos = "shita"; item.size = "small"; item.mul = SIZE_MUL.small; item.color = pickC(["#FF1F1F", "#FF1F1F", "#00F0FF"]); }
+      else if (Math.random() < 0.5) { item.size = "small"; item.mul = SIZE_MUL.small; item.color = pickC(NV); }
+      else { item.size = "medium"; item.mul = 1; item.color = pickC(NV); }
+    } else if (r < (c += pSmW)) {
+      item.size = "small"; item.mul = SIZE_MUL.small; item.color = null;
     } else {
-      item.size = "medium"; item.mul = 1; item.color = null; item.layer = Math.random() < 0.2 ? "front" : "mid";
+      item.size = "medium"; item.mul = 1; item.color = null;
     }
+    item.layer = null;
   }
 
   // comments containing a user keyword (e.g. "www, 草") drop and pile like emotes
@@ -674,6 +727,8 @@
     } else if (cmd.sizeSet) {
       item.mul = SIZE_MUL[cmd.size]; if (cmd.size === "big") item.bold = true;
     }
+    item.prio = ti.tier >= 2 || item.pos !== "naka" || item.size === "big" || (item.mul != null && item.mul >= 1.5) || !!(item.color && String(item.color).toLowerCase() !== "#ffffff");
+    if (item.prio) stats.prioQueued++; else stats.plainQueued++;
     enqueueText(item);
   }
 

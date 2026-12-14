@@ -18,7 +18,8 @@
 #knd-root .font-maru    .d { font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "Zen Maru Gothic", "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 600; }
 #knd-root .font-mspgothic .d { font-family: "MS PGothic", "ＭＳ Ｐゴシック", "MS Gothic", "Osaka", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; font-weight: 700; }
 /* outline styles: nico default = subtle dark shadow, not a chunky stroke */
-#knd-root .ol-nico   .d { text-shadow: 1px 1px 1px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.85), -1px 0 1px rgba(0,0,0,.6), 0 -1px 1px rgba(0,0,0,.6); }
+/* crisp 1px dark outline (closer to the nico live look), no heavy blur */
+#knd-root .ol-nico   .d { text-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 2px rgba(0,0,0,.55); }
 #knd-root .ol-edge   .d { -webkit-text-stroke: 1px #000; paint-order: stroke fill;
                 text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
 #knd-root .ol-light  .d { text-shadow: 1px 1px 2px rgba(0,0,0,.7); }
