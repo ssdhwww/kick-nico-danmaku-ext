@@ -20,8 +20,8 @@
 
 本拡張機能は kick.com の配信ページでのみ動作し、弾幕を表示するために次の Kick の公開サービスとだけ通信します。
 
-- チャンネルとチャットルームの ID の取得（`kick.com`）
-- 公開チャットの受信（`web.kick.com`、`realtime.*.platform.kick.com`）
+- チャンネルとチャットルームの ID、録画の開始時刻の取得（`kick.com`）
+- 公開チャットの受信、録画のチャット履歴の取得（`web.kick.com`、`realtime.*.platform.kick.com`）
 - エモート画像の取得（`files.kick.com`）
 
 受け取ったチャットは、その場で動画の上に表示するだけで、保存も転送もしません。
@@ -59,8 +59,8 @@ This extension does **not collect any personal information**, and it does not se
 
 The extension runs only on kick.com channel pages. To display the comments, it talks only to these public Kick services:
 
-- Looking up the channel and chatroom IDs (`kick.com`)
-- Receiving the public chat (`web.kick.com`, `realtime.*.platform.kick.com`)
+- Looking up the channel and chatroom IDs and a recording's start time (`kick.com`)
+- Receiving the public chat and a recording's chat history (`web.kick.com`, `realtime.*.platform.kick.com`)
 - Loading emote images (`files.kick.com`)
 
 Chat messages are displayed over the video as they arrive and are never stored or forwarded.

@@ -718,6 +718,11 @@
     enqueueText(item);
   }
 
+  // a message from the history API (live polling and VOD replay)
+  function showHistoryMessage(m) {
+    if (!m.type || m.type === "message" || m.type === "reply") onChat(m.content, m.sender && m.sender.username, m.sender);
+  }
+
   // ---------- connection ----------
   let conn = { gen: 0, ws: null, pollTimer: null, wsTimeout: null };
   let current = { channel: "", roomid: null, channelid: null };
@@ -840,7 +845,7 @@
         if (seen.size > 3000) { const arr = Array.from(seen); seen.clear(); arr.slice(-1000).forEach(x => seen.add(x)); }
         const show = first ? fresh.slice(-5) : fresh;
         first = false;
-        show.forEach(m => { if (!m.type || m.type === "message" || m.type === "reply") onChat(m.content, m.sender && m.sender.username, m.sender); });
+        show.forEach(showHistoryMessage);
         setStatus("接続済み (ポーリング)", "ok");
       } catch (e) {
         fails++;
@@ -976,11 +981,14 @@
   }
 
   // ---- channel lifecycle ----
-  let activeSlug = null;
+  // a channel page plays the live chat; a VOD page (/<channel>/videos/<id>) replays its recorded chat (vod.js)
+  let activeSlug = null, activeVodId = null;
   function syncRoute() {
     const slug = slugFromPath();
-    if (slug === activeSlug) return;
-    activeSlug = slug;
+    const vodId = slug ? KndVod.vodIdFromPath(location.pathname) : null;
+    if (slug === activeSlug && vodId === activeVodId) return;
+    activeSlug = slug; activeVodId = vodId;
+    KndVod.stop();
     if (!slug) {
       stopConn();
       current = { channel: "", roomid: null, channelid: null };
@@ -988,8 +996,16 @@
       setStatus("チャンネルページではありません", "info");
       return;
     }
-    load(slug, null, null);
+    if (vodId) startVod(slug, vodId);
+    else load(slug, null, null);
     attachOverlay();
+  }
+
+  function startVod(slug, vodId) {
+    stopConn();
+    current = { channel: slug, roomid: null, channelid: null };
+    clearDanmaku();
+    KndVod.start({ slug, vodId, getVideo: findVideo, onMessage: showHistoryMessage, onStatus: setStatus });
   }
 
   function hookHistory() {

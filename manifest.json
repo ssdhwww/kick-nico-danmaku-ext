@@ -18,6 +18,7 @@
         "vendor/mediapipe/wasm/vision_wasm_internal.js",
         "vendor/mediapipe/vision_bundle.js",
         "portrait.js",
+        "vod.js",
         "content.js"
       ],
       "css": [
