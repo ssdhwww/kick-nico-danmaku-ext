@@ -1,9 +1,11 @@
 This directory redistributes @mediapipe/tasks-vision 0.10.21 and the
-selfie_segmenter.tflite model from Google MediaPipe.
+selfie_multiclass_256x256.tflite model from Google MediaPipe.
 
 - Library: https://www.npmjs.com/package/@mediapipe/tasks-vision
-- Model: https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
-- License: Apache License 2.0 (see LICENSE)
+- Model: https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite
+  (sha256 c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0)
+- License: Apache License 2.0 for the library (see LICENSE). The model is
+  published by Google MediaPipe; see its model card for its terms.
 
 The files are bundled so the Chrome extension can run person segmentation
 locally under Manifest V3 without loading remote JavaScript or WASM.

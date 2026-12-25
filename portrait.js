@@ -43,11 +43,11 @@
       wasmLoaderPath: "",
       wasmBinaryPath: extUrl("vendor/mediapipe/wasm/vision_wasm_internal.wasm")
     };
-    const modelResp = await fetch(extUrl("vendor/mediapipe/selfie_segmenter.tflite"));
+    const modelResp = await fetch(extUrl("vendor/mediapipe/selfie_multiclass_256x256.tflite"));
     if (!modelResp.ok) throw new Error("model fetch failed");
     const model = new Uint8Array(await modelResp.arrayBuffer());
     const factory = self.ModuleFactory;
-    // the model has one label ("selfie"), so its single confidence mask is the person
+    // multiclass model: mask 0 is the background, the others are hair, skin, clothes, ...
     const base = { runningMode: "VIDEO", outputCategoryMask: false, outputConfidenceMasks: true };
     try {
       return await KndVision.ImageSegmenter.createFromOptions(fileset, Object.assign({}, base, {
@@ -100,7 +100,7 @@
     if (!masks || !masks.length) return null;
     ensureWork();
     const mask = masks[0];
-    const src = mask.getAsFloat32Array();
+    const src = mask.getAsFloat32Array().map(v => 1 - v); // person = not background
     const w = mask.width, h = mask.height;
     if (maskCanvas.width !== w || maskCanvas.height !== h || !average) {
       maskCanvas.width = w; maskCanvas.height = h;
