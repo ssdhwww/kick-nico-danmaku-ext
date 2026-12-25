@@ -8,9 +8,6 @@
   // The model's per-pixel person confidence jitters from frame to frame, so the cutout
   // flickers. Average it over recent frames before using it as the cutout's opacity.
   const KEEP = 0.6; // share of earlier frames in the average: higher is steadier but trails motion
-  // beauty: skin is blurred by up to this share of the picture width and brightened by up to 25%
-  const SMOOTH_MAX = 2 / 640;
-  const BRIGHTEN_MAX = 0.25;
   const api = {
     running: false,
     ready: false,
@@ -28,8 +25,7 @@
   let workCtx = null;
   let personMask = null; // masks: { canvas, ctx, average } (see updateMask)
   let skinMask = null;
-  let beauty = null;     // the frame with softened, brightened skin
-  let beautyCtx = null;
+  let beauty;            // KndBeauty renderer (beauty.js); null when WebGL is missing
   let painted = null;   // background settings last painted: { bg, dim, blur, url, w, h }
   let paintCount = 0;   // a newer paint makes an older, still-loading one give up
   let lastTs = -1;
@@ -74,8 +70,6 @@
     if (!personMask) {
       personMask = newMask();
       skinMask = newMask();
-      beauty = document.createElement("canvas");
-      beautyCtx = beauty.getContext("2d");
     }
   }
 
@@ -121,24 +115,19 @@
     return mask.canvas;
   }
 
-  // Softens and brightens skin only (the model's body-skin and face-skin masks),
-  // so eyes, hair and clothes stay sharp. Drawn over the frame at x, y, w × h, at
-  // that full size: only the mask comes from the small segmentation picture.
+  // Softens and brightens skin only (the model's body-skin and face-skin masks) with an
+  // edge-preserving filter, so eyes, brows, lips and glasses stay sharp. Draws the whole
+  // frame at x, y, w × h; returns false when WebGL is missing (the plain frame stays).
   function drawBeauty(ctx, masks, x, y, w, h) {
+    if (beauty === undefined) {
+      try { beauty = globalThis.KndBeauty ? KndBeauty.create() : null; } catch (e) { beauty = null; }
+    }
+    if (!beauty) return false;
     const mw = masks[0].width, mh = masks[0].height;
     const bodySkin = masks[2].getAsFloat32Array(), faceSkin = masks[3].getAsFloat32Array();
     const skin = updateMask(skinMask, faceSkin.map((v, i) => Math.min(1, v + bodySkin[i])), mw, mh);
-    const bw = Math.round(w), bh = Math.round(h);
-    sizeCanvas(beauty, bw, bh);
-    beautyCtx.globalCompositeOperation = "source-over";
-    beautyCtx.clearRect(0, 0, bw, bh);
-    beautyCtx.filter = "blur(" + bw * SMOOTH_MAX * opts.smoothSkin + "px) brightness(" + (1 + BRIGHTEN_MAX * opts.brightenSkin) +
-      ") saturate(" + (1 - 0.3 * BRIGHTEN_MAX * opts.brightenSkin) + ")";
-    beautyCtx.drawImage(video, 0, 0, bw, bh);
-    beautyCtx.filter = "none";
-    beautyCtx.globalCompositeOperation = "destination-in";
-    beautyCtx.drawImage(skin, 0, 0, bw, bh);
-    ctx.drawImage(beauty, x, y);
+    ctx.drawImage(beauty.draw(video, skin, Math.round(w), Math.round(h), opts.smoothSkin, opts.brightenSkin), x, y, w, h);
+    return true;
   }
 
   function sizeCanvas(c, w, h) {

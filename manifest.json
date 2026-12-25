@@ -17,6 +17,7 @@
       "js": [
         "vendor/mediapipe/wasm/vision_wasm_internal.js",
         "vendor/mediapipe/vision_bundle.js",
+        "beauty.js",
         "portrait.js",
         "vod.js",
         "content.js"
