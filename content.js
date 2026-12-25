@@ -43,7 +43,8 @@
     if (!["nico", "edge", "light"].includes(settings.outline)) settings.outline = "nico";
     if (!["fall", "scroll", "off"].includes(settings.emoteMode)) settings.emoteMode = "fall";
     if (!["on", "off"].includes(settings.physics)) settings.physics = "on";
-    if (!["original", "ner", "custom"].includes(settings.vbBg)) settings.vbBg = "original";
+    if (settings.vbBg === "ner") settings.vbBg = "sample"; // the old built-in room picture was replaced
+    if (!["original", "sample", "custom"].includes(settings.vbBg)) settings.vbBg = "original";
     for (const k of ["enabled", "hype", "autoNico", "tierGate", "roleColor"]) settings[k] = settings[k] !== false && settings[k] !== "false";
     settings.portrait = settings.portrait === true || settings.portrait === "true";
     settings.fallWords = String(settings.fallWords || "");

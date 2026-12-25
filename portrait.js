@@ -145,12 +145,12 @@
     if (!bgCanvas) return;
     painted = { bg: opts.bg, dim: opts.dim, blur: opts.blur, url: opts.bg === "custom" ? opts.customUrl : "", w: dw, h: dh };
     const myPaint = ++paintCount;
-    const useVirtual = opts.bg === "ner" || opts.bg === "custom";
+    const useVirtual = opts.bg === "sample" || opts.bg === "custom";
     bgCanvas.style.display = useVirtual ? "" : "none";
     if (!useVirtual) { bgCanvas.getContext("2d").clearRect(0, 0, bgCanvas.width, bgCanvas.height); return; }
     let img = null;
     try {
-      if (opts.bg === "ner") img = await loadImage(extUrl("assets/ner_keion_room_bg_final_16x9.jpg"));
+      if (opts.bg === "sample") img = await loadImage(extUrl("assets/sample_bokeh_bg.jpg"));
       else if (painted.url) img = await loadImage(painted.url);
     } catch (e) {
       api.error = "背景画像を読み込めません";

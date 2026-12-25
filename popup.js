@@ -41,7 +41,7 @@
     RANGES.forEach(k => { $(k).value = cur[k]; $("v_" + k).textContent = fmt(k, +cur[k]); });
     $("fallWords").value = cur.fallWords;
     document.querySelectorAll("button.stylepreset").forEach(b => b.classList.toggle("active", b.dataset.style === cur.style));
-    document.querySelectorAll("button.bgpreset").forEach(b => b.classList.toggle("active", b.dataset.bg === cur.vbBg));
+    document.querySelectorAll("button.bgpreset").forEach(b => b.classList.toggle("active", b.dataset.bg === (cur.vbBg === "ner" ? "sample" : cur.vbBg)));
     $("portraitBox").hidden = cur.portrait !== true;
   }
 
