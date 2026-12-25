@@ -7,8 +7,21 @@
   contain: layout style;
 }
 #knd-root .knd-layer { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; }
-#knd-root .knd-fx { z-index: 4; }   /* emotes: above video, strictly BELOW all text danmaku */
-#knd-root .knd-text { z-index: 5; } /* text danmaku (children use z-index for depth layering) */
+#knd-root canvas.knd-vb-bg,
+#knd-root canvas.knd-person {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none !important; display: none;
+}
+#knd-root .knd-fx { z-index: 4; }   /* falling emotes: above video, strictly BELOW all text danmaku */
+#knd-root .knd-naka { z-index: 5; } /* horizontal scrolling text */
+#knd-root .knd-front { z-index: 6; } /* ue/shita + drop comments stay above naka */
+
+/* Portrait ON: original/virtual bg -> naka -> person cutout -> falling/fixed/drop */
+#knd-root.knd-portrait canvas.knd-vb-bg { display: block; z-index: 1; }
+#knd-root.knd-portrait .knd-naka { z-index: 2; }
+#knd-root.knd-portrait canvas.knd-person { display: block; z-index: 3; }
+#knd-root.knd-portrait .knd-fx { z-index: 4; }
+#knd-root.knd-portrait .knd-front { z-index: 5; }
 
 /* ---- niconico-style comment text ---- */
 #knd-root .d { position: absolute; left: 0; top: 0; white-space: pre; transform-origin: 50% 50%; line-height: 1.15; font-weight: 600;

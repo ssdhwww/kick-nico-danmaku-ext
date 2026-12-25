@@ -1,23 +1,42 @@
 {
   "manifest_version": 3,
   "name": "Kick ニコ生風弾幕",
-  "version": "1.0.1",
-  "description": "Kickのチャットをニコニコ生放送風の弾幕（流れるコメント・上下固定・大小・色）で表示し、エモートは上から降って画面下に積み上がります。",
+  "version": "1.1.0",
+  "description": "Kickのチャットをニコニコ生放送風の弾幕（流れるコメント・上下固定・大小・色）で表示し、エモートは上から降って画面下に積み上がります。人像モードでは横スクロール弾幕が配信者の後ろを流れます。",
   "permissions": [
     "storage"
   ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "content_scripts": [
     {
       "matches": [
         "https://kick.com/*"
       ],
       "js": [
+        "vendor/mediapipe/wasm/vision_wasm_internal.js",
+        "vendor/mediapipe/vision_bundle.js",
+        "portrait.js",
         "content.js"
       ],
       "css": [
         "content.css"
       ],
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "vendor/mediapipe/*",
+        "vendor/mediapipe/wasm/*",
+        "assets/*",
+        "portrait.js"
+      ],
+      "matches": [
+        "https://kick.com/*"
+      ]
     }
   ],
   "action": {

@@ -7,7 +7,9 @@ header img { border-radius: 6px; }
 .ttl b { font-size: 14px; }
 .ttl span { font-size: 10px; color: #adadb8; }
 .switch { display: flex; align-items: center; gap: 4px; font-weight: 700; color: #53fc18; cursor: pointer; }
+.switch.portrait { color: #9ad7ff; }
 .switch input { width: 16px; height: 16px; accent-color: #53fc18; }
+.switch.portrait input { accent-color: #7ec8ff; }
 .status { background: #18181b; border: 1px solid #2f2f35; border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 2px; }
 .k { color: #adadb8; font-size: 11px; }
 .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #333; }
@@ -21,7 +23,9 @@ button, select { background: #26262c; color: #efeff1; border: 1px solid #3a3a42;
 button { cursor: pointer; }
 button:hover { background: #32323a; }
 button.primary { background: #3a2f7a; border-color: #5a4bb0; font-weight: 700; }
-button.stylepreset.active { border-color: #53fc18; color: #53fc18; }
+button.stylepreset.active, button.bgpreset.active { border-color: #53fc18; color: #53fc18; }
+.hint { font-size: 11px; color: #adadb8; margin-top: 4px; }
+#vbFile { max-width: 180px; font-size: 11px; color: #adadb8; }
 label.ck { font-size: 12px; color: #d8d8de; display: flex; align-items: center; gap: 5px; cursor: pointer; }
 label.ck input { accent-color: #53fc18; }
 label.sl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #adadb8; width: 100%; }

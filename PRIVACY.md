@@ -2,7 +2,7 @@
 
 **Kick ニコ生風弾幕**（Chrome 拡張機能）
 
-最終更新日：2026 年 12 月 12 日
+最終更新日：2026 年 12 月 25 日
 
 ---
 
@@ -26,9 +26,11 @@
 
 受け取ったチャットは、その場で動画の上に表示するだけで、保存も転送もしません。
 
+人像モードをオンにした場合、配信映像のフレームを端末内だけで人物切り抜きに使います。切り抜き処理に使う MediaPipe のプログラムとモデルは拡張機能に同梱されており、映像フレームや切り抜き結果を外部サーバーへ送ることはありません。
+
 ### 端末に保存する情報
 
-弾幕のオン／オフ、フォント、サイズ、速度、不透明度、エモートの表示方法、落とすキーワードなどの**表示設定**のみを `chrome.storage.sync` に保存します。Chrome の同期をオンにしている場合、この設定は同じ Google アカウントでログインしているほかの Chrome にも同期されますが、開発者がこの情報を見ることはできません。
+弾幕のオン／オフ、人像モード、背景の選択、フォント、サイズ、速度、不透明度、エモートの表示方法、落とすキーワードなどの**表示設定**を `chrome.storage.sync` に保存します。カスタム背景画像は端末内の `chrome.storage.local` にだけ保存し、同期しません。Chrome の同期をオンにしている場合、同期対象の設定は同じ Google アカウントでログインしているほかの Chrome にも同期されますが、開発者がこの情報を見ることはできません。
 
 ### 第三者への提供
 
@@ -63,9 +65,11 @@ The extension runs only on kick.com channel pages. To display the comments, it t
 
 Chat messages are displayed over the video as they arrive and are never stored or forwarded.
 
+If you turn on Portrait Mode, video frames are segmented on your device only. The MediaPipe runtime and model are bundled with the extension; frames and masks are never uploaded.
+
 ### Information stored on your device
 
-Only your **display settings** (on/off, font, size, speed, opacity, emote mode, falling keywords, and similar) are saved in `chrome.storage.sync`. If Chrome sync is on, these settings sync to your other Chrome browsers signed in to the same Google account; the developer cannot see them.
+Your **display settings** (danmaku on/off, Portrait Mode, background choice, font, size, speed, opacity, emote mode, falling keywords, and similar) are saved in `chrome.storage.sync`. A custom background image is stored only in `chrome.storage.local` on this device and is not synced. If Chrome sync is on, synced settings copy to your other Chrome browsers signed in to the same Google account; the developer cannot see them.
 
 ### Sharing with third parties
 

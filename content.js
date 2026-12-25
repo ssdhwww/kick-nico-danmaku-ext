@@ -9,7 +9,7 @@
   };
 
   // Extension overlay elements (created by the bootstrap below)
-  let stage = null, overlay = null, fx = null;
+  let stage = null, overlay = null, fx = null, front = null;
   let connState = { text: "待機中", mode: "none" };
   let msgCount = 0;
 
@@ -21,8 +21,10 @@
   const DEFAULTS = {
     enabled: true, style: "classic", font: "gothic", area: 100, outline: "nico", size: 1, dur: 4, opacity: 1, max: 50,
     emoteMode: "fall", emoteSize: 68, emoteSpeed: 1, physics: "on", pile: 8, fallWords: "", hype: true,
-    autoNico: true, tierGate: true, roleColor: true
+    autoNico: true, tierGate: true, roleColor: true,
+    portrait: false, vbBg: "original", vbDim: 0.18, vbBlur: 0
   };
+  let customBgUrl = "";
   const settings = Object.assign({}, DEFAULTS);
   function normalizeSettings() {
     settings.size = clamp(num(settings.size, 1), 0.6, 1.6);
@@ -33,23 +35,29 @@
     settings.emoteSize = clamp(num(settings.emoteSize, 68), 32, 160);
     settings.emoteSpeed = clamp(num(settings.emoteSpeed, 1), 0.5, 2);
     settings.pile = clamp(num(settings.pile, 8), 3, 20);
+    settings.vbDim = clamp(num(settings.vbDim, 0.18), 0, 0.7);
+    settings.vbBlur = clamp(num(settings.vbBlur, 0), 0, 12);
     if (!["gothic", "mincho", "maru", "mspgothic"].includes(settings.font)) settings.font = "gothic";
     if (!["nico", "edge", "light"].includes(settings.outline)) settings.outline = "nico";
     if (!["fall", "scroll", "off"].includes(settings.emoteMode)) settings.emoteMode = "fall";
     if (!["on", "off"].includes(settings.physics)) settings.physics = "on";
+    if (!["original", "ner", "custom"].includes(settings.vbBg)) settings.vbBg = "original";
     for (const k of ["enabled", "hype", "autoNico", "tierGate", "roleColor"]) settings[k] = settings[k] !== false && settings[k] !== "false";
+    settings.portrait = settings.portrait === true || settings.portrait === "true";
     settings.fallWords = String(settings.fallWords || "");
   }
   normalizeSettings();
 
   function applySettings() {
     normalizeSettings();
-    if (!overlay || !fx) return;
-    overlay.className = "knd-layer knd-text font-" + settings.font + " ol-" + settings.outline;
+    if (!overlay || !fx || !front) return;
+    overlay.className = "knd-layer knd-naka knd-text font-" + settings.font + " ol-" + settings.outline;
+    front.className = "knd-layer knd-front knd-text font-" + settings.font + " ol-" + settings.outline;
     fx.className = "knd-layer knd-fx font-" + settings.font + " ol-" + settings.outline;
-    overlay.style.opacity = settings.opacity;
+    overlay.style.opacity = front.style.opacity = settings.opacity;
     fx.style.opacity = settings.opacity;
-    overlay.style.display = fx.style.display = settings.enabled ? "" : "none";
+    overlay.style.display = front.style.display = fx.style.display = settings.enabled ? "" : "none";
+    if (root) root.classList.toggle("knd-portrait", !!settings.portrait);
     layoutLanes();
   }
 
@@ -197,6 +205,7 @@
 
   let measureEl = null;
   function estimateWidth(item) {
+    if (!overlay) return fontPx(item) * 2;
     if (!measureEl) { measureEl = document.createElement("div"); measureEl.style.cssText = "position:absolute;visibility:hidden;left:-9999px;top:0"; overlay.appendChild(measureEl); }
     const el = makeTextEl(item);
     measureEl.innerHTML = ""; measureEl.appendChild(el);
@@ -299,7 +308,7 @@
     const px = fontPx(item);
     el.style.visibility = "hidden";
     el.style.top = "0px";
-    overlay.appendChild(el);
+    front.appendChild(el);
     activeText++;
     const h = el.offsetHeight || Math.ceil(px * 1.08);
     const rec = placeFixed(item.pos, h, now);
@@ -403,7 +412,7 @@
     const el = makeTextEl(item);
     el.style.visibility = "hidden";
     el.style.zIndex = "250";
-    overlay.appendChild(el);
+    front.appendChild(el);
     waitImages(el, () => {
       const w = el.offsetWidth || 40, h = el.offsetHeight || 30;
       el.style.visibility = "visible";
@@ -518,7 +527,7 @@
 
   function clearDanmaku() {
     if (!overlay) return; // nothing drawn yet
-    overlay.innerHTML = ""; fx.innerHTML = ""; activeText = 0; falling = 0; queue.length = 0; bodies.length = 0; measureEl = null;
+    overlay.innerHTML = ""; if (front) front.innerHTML = ""; fx.innerHTML = ""; activeText = 0; falling = 0; queue.length = 0; bodies.length = 0; measureEl = null;
     lanes = lanes.map(() => null); activeUe = []; activeShita = [];
   }
 
@@ -894,11 +903,19 @@
     if (root && root.isConnected) return root;
     root = document.createElement("div");
     root.id = "knd-root";
-    fx = document.createElement("div");
+    const bg = document.createElement("canvas");
+    bg.className = "knd-vb-bg";
     overlay = document.createElement("div");
+    const person = document.createElement("canvas");
+    person.className = "knd-person";
+    fx = document.createElement("div");
+    front = document.createElement("div");
     stage = root;
-    root.appendChild(fx);
+    root.appendChild(bg);
     root.appendChild(overlay);
+    root.appendChild(person);
+    root.appendChild(fx);
+    root.appendChild(front);
     measureEl = null;
     applySettings();
     return root;
@@ -910,8 +927,28 @@
     return vids[0] || null;
   }
 
+  function wantOverlay() { return !!(current.channel && (settings.enabled || settings.portrait)); }
+
+  function syncPortrait(video) {
+    if (!globalThis.KndPortrait) return;
+    KndPortrait.sync({
+      enabled: !!(settings.portrait && video && root && root.isConnected),
+      video: video || null,
+      root: root,
+      bg: settings.vbBg,
+      dim: settings.vbDim,
+      blur: settings.vbBlur,
+      customUrl: customBgUrl
+    });
+  }
+
+  function detachOverlay() {
+    syncPortrait(null);
+    if (root && root.parentNode) root.parentNode.removeChild(root);
+  }
+
   function attachOverlay() {
-    if (!current.channel || !settings.enabled) { if (root && root.parentNode) root.parentNode.removeChild(root); return; }
+    if (!wantOverlay()) { detachOverlay(); return; }
     const video = findVideo();
     if (!video) { videoMisses++; return; }
     videoMisses = 0;
@@ -935,6 +972,7 @@
     root.style.width = vr.width + "px";
     root.style.height = vr.height + "px";
     layoutLanes();
+    syncPortrait(video);
   }
 
   // ---- channel lifecycle ----
@@ -946,7 +984,7 @@
     if (!slug) {
       stopConn();
       current = { channel: "", roomid: null, channelid: null };
-      if (root && root.parentNode) root.parentNode.removeChild(root);
+      detachOverlay();
       setStatus("チャンネルページではありません", "info");
       return;
     }
@@ -977,6 +1015,11 @@
     attachOverlay();
   }
 
+  function applyLocal(obj) {
+    if (obj && obj.vbCustomImage !== undefined) customBgUrl = obj.vbCustomImage || "";
+    attachOverlay();
+  }
+
   function start() {
     hookHistory();
     const boot2 = () => {
@@ -987,9 +1030,16 @@
       chrome.storage.sync.get(DEFAULTS, (obj) => {
         if (chrome.runtime && chrome.runtime.lastError) { /* use defaults */ }
         applyStored(obj || {});
-        boot2();
+        chrome.storage.local.get({ vbCustomImage: "" }, (loc) => {
+          customBgUrl = (loc && loc.vbCustomImage) || "";
+          boot2();
+        });
       });
       chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === "local") {
+          if (changes.vbCustomImage) applyLocal({ vbCustomImage: changes.vbCustomImage.newValue || "" });
+          return;
+        }
         if (area !== "sync") return;
         const upd = {};
         for (const k of Object.keys(changes)) upd[k] = changes[k].newValue;
@@ -1004,6 +1054,8 @@
           sendResponse({
             channel: activeSlug, status: connState.text, mode: connState.mode, messages: msgCount,
             overlay: !!(root && root.isConnected), enabled: settings.enabled,
+            portrait: settings.portrait, vbBg: settings.vbBg,
+            portraitStatus: globalThis.KndPortrait ? KndPortrait.getStatus() : null,
             roomid: current.roomid, channelid: current.channelid
           });
         }

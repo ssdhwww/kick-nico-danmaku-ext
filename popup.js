@@ -4,7 +4,8 @@
   const DEFAULTS = {
     enabled: true, style: "classic", font: "gothic", area: 100, outline: "nico", size: 1, dur: 4, opacity: 1, max: 50,
     emoteMode: "fall", emoteSize: 68, emoteSpeed: 1, physics: "on", pile: 8, fallWords: "", hype: true,
-    autoNico: true, tierGate: true, roleColor: true
+    autoNico: true, tierGate: true, roleColor: true,
+    portrait: false, vbBg: "original", vbDim: 0.18, vbBlur: 0
   };
   // presets set only the look (and tier gating); keywords and emote settings stay as the user set them
   const STYLE_PRESETS = {
@@ -14,7 +15,7 @@
   };
   const CHECKS = ["enabled", "tierGate", "autoNico", "roleColor", "hype"];
   const SELECTS = ["font", "area", "outline", "emoteMode", "physics"];
-  const RANGES = ["size", "dur", "opacity", "max", "emoteSize", "emoteSpeed", "pile"];
+  const RANGES = ["size", "dur", "opacity", "max", "emoteSize", "emoteSpeed", "pile", "vbDim", "vbBlur"];
   const $ = (id) => document.getElementById(id);
   let cur = Object.assign({}, DEFAULTS);
 
@@ -23,15 +24,20 @@
     if (k === "dur" || k === "pile") return v + "秒";
     if (k === "emoteSize") return v + "px";
     if (k === "emoteSpeed") return "×" + v;
+    if (k === "vbDim") return Math.round(v * 100) + "%";
+    if (k === "vbBlur") return v + "px";
     return String(v);
   }
 
   function render() {
     CHECKS.forEach(k => { $(k).checked = cur[k] !== false; });
+    $("portrait").checked = cur.portrait === true;
     SELECTS.forEach(k => { $(k).value = String(cur[k]); });
     RANGES.forEach(k => { $(k).value = cur[k]; $("v_" + k).textContent = fmt(k, +cur[k]); });
     $("fallWords").value = cur.fallWords;
     document.querySelectorAll("button.stylepreset").forEach(b => b.classList.toggle("active", b.dataset.style === cur.style));
+    document.querySelectorAll("button.bgpreset").forEach(b => b.classList.toggle("active", b.dataset.bg === cur.vbBg));
+    $("portraitBox").hidden = cur.portrait !== true;
   }
 
   function save(patch) {
@@ -40,6 +46,25 @@
   }
 
   CHECKS.forEach(k => $(k).addEventListener("change", e => save({ [k]: e.target.checked })));
+  $("portrait").addEventListener("change", e => { save({ portrait: e.target.checked }); render(); });
+  document.querySelectorAll("button.bgpreset").forEach(b => b.addEventListener("click", () => {
+    save({ vbBg: b.dataset.bg });
+    render();
+  }));
+  $("vbFile").addEventListener("change", e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) { flash("画像は4MB以下にしてください"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      chrome.storage.local.set({ vbCustomImage: String(reader.result || "") }, () => {
+        save({ vbBg: "custom", portrait: true });
+        render();
+        flash("カスタム背景を保存しました");
+      });
+    };
+    reader.readAsDataURL(file);
+  });
   SELECTS.forEach(k => $(k).addEventListener("change", e => { const v = k === "area" ? +e.target.value : e.target.value; save({ [k]: v, style: "" }); render(); }));
   $("fallWords").addEventListener("input", e => save({ fallWords: e.target.value }));
   RANGES.forEach(k => $(k).addEventListener("input", e => { save({ [k]: +e.target.value, style: "" }); render(); }));
@@ -49,7 +74,9 @@
   }));
   $("btnReset").addEventListener("click", () => {
     chrome.storage.sync.clear(() => {
-      chrome.storage.sync.set(DEFAULTS, () => { cur = Object.assign({}, DEFAULTS); render(); flash("初期設定に戻しました"); });
+      chrome.storage.local.remove("vbCustomImage", () => {
+        chrome.storage.sync.set(DEFAULTS, () => { cur = Object.assign({}, DEFAULTS); render(); flash("初期設定に戻しました"); });
+      });
     });
   });
 
@@ -78,8 +105,9 @@
           $("stChannel").textContent = "-"; $("stConn").textContent = "未接続（ページを再読み込み）"; $("stConn").className = "badge warn"; return;
         }
         $("stChannel").textContent = res.channel ? "@" + res.channel : "チャンネルページではありません";
-        $("stConn").textContent = res.enabled ? res.status : "弾幕 OFF";
-        $("stConn").className = "badge" + (res.enabled && res.mode === "websocket" ? " ok" : res.enabled && res.mode === "polling" ? " ok" : res.mode === "err" ? " err" : "");
+        const portraitBit = res.portrait ? (res.portraitStatus && res.portraitStatus.error ? " / 人像エラー" : " / 人像ON") : "";
+        $("stConn").textContent = (res.enabled ? res.status : "弾幕 OFF") + portraitBit;
+        $("stConn").className = "badge" + (res.portraitStatus && res.portraitStatus.error ? " err" : res.enabled && res.mode === "websocket" ? " ok" : res.enabled && res.mode === "polling" ? " ok" : res.mode === "err" ? " err" : "");
         $("stCount").textContent = res.messages;
       });
     });
