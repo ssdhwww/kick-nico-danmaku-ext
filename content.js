@@ -352,8 +352,8 @@
     if (falling >= maxFalling()) return;
     const now = performance.now();
     const delay = Math.max(0, fallQueueEnd - now);
+    if (delay > 2500) return; // too far behind: drop it without pushing the queue further back
     fallQueueEnd = Math.max(fallQueueEnd, now) + 110;
-    if (delay > 2500) return;
     setTimeout(() => dropEmote(em), delay);
     falling++;
   }
