@@ -8,8 +8,8 @@
   // The model's per-pixel person confidence jitters from frame to frame, so the cutout
   // flickers. Average it over recent frames before using it as the cutout's opacity.
   const KEEP = 0.6; // share of earlier frames in the average: higher is steadier but trails motion
-  // beauty: skin is blurred by up to this many pixels at segmentation size (640 wide) and brightened by up to 25%
-  const SMOOTH_MAX_PX = 2;
+  // beauty: skin is blurred by up to this share of the picture width and brightened by up to 25%
+  const SMOOTH_MAX = 2 / 640;
   const BRIGHTEN_MAX = 0.25;
   const api = {
     running: false,
@@ -122,21 +122,23 @@
   }
 
   // Softens and brightens skin only (the model's body-skin and face-skin masks),
-  // so eyes, hair and clothes stay sharp. Drawn over the frame at x, y, w × h.
+  // so eyes, hair and clothes stay sharp. Drawn over the frame at x, y, w × h, at
+  // that full size: only the mask comes from the small segmentation picture.
   function drawBeauty(ctx, masks, x, y, w, h) {
     const mw = masks[0].width, mh = masks[0].height;
     const bodySkin = masks[2].getAsFloat32Array(), faceSkin = masks[3].getAsFloat32Array();
     const skin = updateMask(skinMask, faceSkin.map((v, i) => Math.min(1, v + bodySkin[i])), mw, mh);
-    sizeCanvas(beauty, mw, mh);
+    const bw = Math.round(w), bh = Math.round(h);
+    sizeCanvas(beauty, bw, bh);
     beautyCtx.globalCompositeOperation = "source-over";
-    beautyCtx.clearRect(0, 0, mw, mh);
-    beautyCtx.filter = "blur(" + SMOOTH_MAX_PX * opts.smoothSkin + "px) brightness(" + (1 + BRIGHTEN_MAX * opts.brightenSkin) +
+    beautyCtx.clearRect(0, 0, bw, bh);
+    beautyCtx.filter = "blur(" + bw * SMOOTH_MAX * opts.smoothSkin + "px) brightness(" + (1 + BRIGHTEN_MAX * opts.brightenSkin) +
       ") saturate(" + (1 - 0.3 * BRIGHTEN_MAX * opts.brightenSkin) + ")";
-    beautyCtx.drawImage(work, 0, 0, mw, mh);
+    beautyCtx.drawImage(video, 0, 0, bw, bh);
     beautyCtx.filter = "none";
     beautyCtx.globalCompositeOperation = "destination-in";
-    beautyCtx.drawImage(skin, 0, 0);
-    ctx.drawImage(beauty, x, y, w, h);
+    beautyCtx.drawImage(skin, 0, 0, bw, bh);
+    ctx.drawImage(beauty, x, y);
   }
 
   function sizeCanvas(c, w, h) {

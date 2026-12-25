@@ -13,6 +13,9 @@
     readable: { font: "gothic", area: 75,  outline: "nico", size: 1.05, dur: 5, opacity: 0.75, max: 40,  tierGate: true },
     clip:     { font: "gothic", area: 100, outline: "nico", size: 1,    dur: 5, opacity: 1,    max: 140, tierGate: false }
   };
+  // one-tap beauty: a natural amount of skin smoothing and brightening (fine-tune with the sliders)
+  const BEAUTY_ON = { smoothSkin: 0.6, brightenSkin: 0.5 };
+  const BEAUTY_OFF = { smoothSkin: 0, brightenSkin: 0 };
   const CHECKS = ["enabled", "tierGate", "autoNico", "roleColor", "hype"];
   const SELECTS = ["font", "area", "outline", "emoteMode", "physics"];
   const RANGES = ["size", "dur", "opacity", "max", "emoteSize", "emoteSpeed", "pile", "vbDim", "vbBlur", "smoothSkin", "brightenSkin"];
@@ -32,6 +35,7 @@
   function render() {
     CHECKS.forEach(k => { $(k).checked = cur[k] !== false; });
     $("portrait").checked = cur.portrait === true;
+    $("beauty").checked = cur.smoothSkin > 0 || cur.brightenSkin > 0;
     SELECTS.forEach(k => { $(k).value = String(cur[k]); });
     RANGES.forEach(k => { $(k).value = cur[k]; $("v_" + k).textContent = fmt(k, +cur[k]); });
     $("fallWords").value = cur.fallWords;
@@ -47,6 +51,7 @@
 
   CHECKS.forEach(k => $(k).addEventListener("change", e => save({ [k]: e.target.checked })));
   $("portrait").addEventListener("change", e => { save({ portrait: e.target.checked }); render(); });
+  $("beauty").addEventListener("change", e => { save(e.target.checked ? BEAUTY_ON : BEAUTY_OFF); render(); });
   document.querySelectorAll("button.bgpreset").forEach(b => b.addEventListener("click", () => {
     save({ vbBg: b.dataset.bg });
     render();
