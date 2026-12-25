@@ -5,6 +5,9 @@
   "use strict";
 
   const SEG_MAX_W = 640;
+  // The model's per-pixel person confidence jitters from frame to frame, so the cutout
+  // flickers. Average it over recent frames before using it as the cutout's opacity.
+  const KEEP = 0.6; // share of earlier frames in the average: higher is steadier but trails motion
   const api = {
     running: false,
     ready: false,
@@ -22,6 +25,7 @@
   let workCtx = null;
   let maskCanvas = null;
   let maskCtx = null;
+  let average = null;    // per-pixel person confidence averaged over recent frames
   let painted = null;   // background settings last painted: { bg, dim, blur, url, w, h }
   let paintCount = 0;   // a newer paint makes an older, still-loading one give up
   let lastTs = -1;
@@ -98,12 +102,14 @@
     const mask = masks[0];
     const src = mask.getAsFloat32Array();
     const w = mask.width, h = mask.height;
-    if (maskCanvas.width !== w || maskCanvas.height !== h) {
+    if (maskCanvas.width !== w || maskCanvas.height !== h || !average) {
       maskCanvas.width = w; maskCanvas.height = h;
+      average = Float32Array.from(src);
     }
     const img = maskCtx.createImageData(w, h);
     for (let i = 0, p = 0; i < src.length; i++, p += 4) {
-      img.data[p] = 255; img.data[p + 1] = 255; img.data[p + 2] = 255; img.data[p + 3] = src[i] * 255;
+      average[i] = average[i] * KEEP + src[i] * (1 - KEEP);
+      img.data[p] = 255; img.data[p + 1] = 255; img.data[p + 2] = 255; img.data[p + 3] = average[i] * 255;
     }
     maskCtx.putImageData(img, 0, 0);
     return maskCanvas;
@@ -284,6 +290,7 @@
     api.frames = 0;
     lastTs = -1;
     painted = null;
+    average = null;
     paintCount++;
   }
 
