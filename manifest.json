@@ -31,8 +31,7 @@
       "resources": [
         "vendor/mediapipe/*",
         "vendor/mediapipe/wasm/*",
-        "assets/*",
-        "portrait.js"
+        "assets/*"
       ],
       "matches": [
         "https://kick.com/*"

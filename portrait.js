@@ -14,7 +14,6 @@
 
   let segmenter = null;
   let starting = null;
-  let raf = 0;
   let video = null;
   let root = null;
   let bgCanvas = null;
@@ -23,27 +22,18 @@
   let workCtx = null;
   let maskCanvas = null;
   let maskCtx = null;
-  let bgImage = null;
-  let bgKey = "";
+  let painted = null;   // background settings last painted: { bg, dim, blur, url, w, h }
+  let paintCount = 0;   // a newer paint makes an older, still-loading one give up
   let lastTs = -1;
-  let lastVideoTime = -1;
-  let usingRvfc = false;
   let opts = { enabled: false, bg: "original", dim: 0.18, blur: 0, customUrl: "" };
 
   function extUrl(path) {
     return chrome.runtime.getURL(path);
   }
 
-  async function ensureWasmFactory() {
-    if (typeof self.ModuleFactory === "function") return;
-    throw new Error("ModuleFactory not set");
-  }
-
   async function createSegmenter() {
-    if (!globalThis.KndVision || !KndVision.ImageSegmenter) {
-      throw new Error("MediaPipe bundle missing");
-    }
-    await ensureWasmFactory();
+    if (!globalThis.KndVision || !KndVision.ImageSegmenter) throw new Error("MediaPipe bundle missing");
+    if (typeof self.ModuleFactory !== "function") throw new Error("ModuleFactory not set");
     // Chrome supports WASM SIMD; the matching loader is injected as a content script.
     const fileset = {
       wasmLoaderPath: "",
@@ -53,11 +43,8 @@
     if (!modelResp.ok) throw new Error("model fetch failed");
     const model = new Uint8Array(await modelResp.arrayBuffer());
     const factory = self.ModuleFactory;
-    const base = {
-      runningMode: "VIDEO",
-      outputCategoryMask: true,
-      outputConfidenceMasks: true
-    };
+    // the model has one label ("selfie"), so its single confidence mask is the person
+    const base = { runningMode: "VIDEO", outputCategoryMask: false, outputConfidenceMasks: true };
     try {
       return await KndVision.ImageSegmenter.createFromOptions(fileset, Object.assign({}, base, {
         baseOptions: { modelAssetBuffer: model.slice(), delegate: "GPU" }
@@ -82,15 +69,13 @@
     }
   }
 
-  function loadBgImage(key, url) {
-    if (bgKey === key && bgImage && bgImage.complete) return Promise.resolve(bgImage);
-    bgKey = key;
-    bgImage = new Image();
-    bgImage.decoding = "async";
+  function loadImage(url) {
     return new Promise((resolve, reject) => {
-      bgImage.onload = () => resolve(bgImage);
-      bgImage.onerror = () => reject(new Error("background image failed"));
-      bgImage.src = url;
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("background image failed"));
+      img.src = url;
     });
   }
 
@@ -106,54 +91,19 @@
     ctx.drawImage(img, dx, dy, dw, dh);
   }
 
-  function personMaskIndex(result) {
-    const masks = result.confidenceMasks;
-    if (!masks || !masks.length) return 0;
-    if (masks.length === 1) return 0;
-    // Pick the channel whose center is stronger than the corners (typical selfie framing).
-    let best = 0, bestScore = -1e9;
-    for (let i = 0; i < masks.length; i++) {
-      const m = masks[i];
-      const data = m.getAsFloat32Array();
-      const w = m.width, h = m.height;
-      const sample = (x, y) => data[Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))];
-      const cx = (w / 2) | 0, cy = (h / 2) | 0;
-      const center = (sample(cx, cy) + sample(cx, (h * 0.4) | 0) + sample(cx, (h * 0.62) | 0)) / 3;
-      const corner = (sample(2, 2) + sample(w - 3, 2) + sample(2, h - 3) + sample(w - 3, h - 3)) / 4;
-      const score = center - corner;
-      if (score > bestScore) { bestScore = score; best = i; }
-    }
-    return best;
-  }
-
   function maskToAlpha(result) {
+    const masks = result.confidenceMasks;
+    if (!masks || !masks.length) return null;
     ensureWork();
-    let w, h, alpha;
-    if (result.confidenceMasks && result.confidenceMasks.length) {
-      const mask = result.confidenceMasks[personMaskIndex(result)];
-      const src = mask.getAsFloat32Array();
-      w = mask.width; h = mask.height;
-      alpha = new Uint8ClampedArray(w * h);
-      for (let i = 0; i < src.length; i++) {
-        const v = src[i];
-        alpha[i] = v <= 0 ? 0 : v >= 1 ? 255 : (v * 255) | 0;
-      }
-    } else if (result.categoryMask) {
-      const mask = result.categoryMask;
-      const src = mask.getAsUint8Array();
-      w = mask.width; h = mask.height;
-      alpha = new Uint8ClampedArray(w * h);
-      // Selfie category 0 is background; any non-zero label is treated as person.
-      for (let i = 0; i < src.length; i++) alpha[i] = src[i] ? 255 : 0;
-    } else {
-      return null;
-    }
+    const mask = masks[0];
+    const src = mask.getAsFloat32Array();
+    const w = mask.width, h = mask.height;
     if (maskCanvas.width !== w || maskCanvas.height !== h) {
       maskCanvas.width = w; maskCanvas.height = h;
     }
     const img = maskCtx.createImageData(w, h);
-    for (let i = 0, p = 0; i < alpha.length; i++, p += 4) {
-      img.data[p] = 255; img.data[p + 1] = 255; img.data[p + 2] = 255; img.data[p + 3] = alpha[i];
+    for (let i = 0, p = 0; i < src.length; i++, p += 4) {
+      img.data[p] = 255; img.data[p + 1] = 255; img.data[p + 2] = 255; img.data[p + 3] = src[i] * 255;
     }
     maskCtx.putImageData(img, 0, 0);
     return maskCanvas;
@@ -163,23 +113,33 @@
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   }
 
+  function backgroundChanged(w, h) {
+    const url = opts.bg === "custom" ? opts.customUrl : "";
+    return !painted || painted.bg !== opts.bg || painted.dim !== opts.dim || painted.blur !== opts.blur ||
+      painted.url !== url || painted.w !== w || painted.h !== h;
+  }
+
+  // repaints only when the background settings or the player size change
   async function paintBackground(dw, dh) {
     if (!bgCanvas) return;
+    painted = { bg: opts.bg, dim: opts.dim, blur: opts.blur, url: opts.bg === "custom" ? opts.customUrl : "", w: dw, h: dh };
+    const myPaint = ++paintCount;
     const useVirtual = opts.bg === "ner" || opts.bg === "custom";
     bgCanvas.style.display = useVirtual ? "" : "none";
-    if (!useVirtual) return;
+    if (!useVirtual) { bgCanvas.getContext("2d").clearRect(0, 0, bgCanvas.width, bgCanvas.height); return; }
+    let img = null;
+    try {
+      if (opts.bg === "ner") img = await loadImage(extUrl("assets/ner_keion_room_bg_final_16x9.jpg"));
+      else if (painted.url) img = await loadImage(painted.url);
+    } catch (e) {
+      api.error = "背景画像を読み込めません";
+    }
+    if (myPaint !== paintCount) return;
     sizeCanvas(bgCanvas, dw, dh);
     const ctx = bgCanvas.getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.filter = "none";
     ctx.clearRect(0, 0, dw, dh);
-    let img = null;
-    try {
-      if (opts.bg === "ner") img = await loadBgImage("ner", extUrl("assets/ner_keion_room_bg_final_16x9.jpg"));
-      else if (opts.bg === "custom" && opts.customUrl) img = await loadBgImage("custom:" + opts.customUrl.slice(0, 64), opts.customUrl);
-    } catch (e) {
-      api.error = "背景画像を読み込めません";
-    }
     if (img) {
       const blur = Math.max(0, +opts.blur || 0);
       if (blur > 0) {
@@ -205,58 +165,62 @@
     }
   }
 
-  function compositePerson(result, vw, vh) {
+  // The <video> letterboxes its picture inside its box (object-fit: contain), e.g. in
+  // fullscreen on a 16:10 screen. Draw the person at that same picture rectangle.
+  function compositePerson(result, dw, dh) {
     if (!personCanvas || !video) return;
     const mask = maskToAlpha(result);
     if (!mask) return;
-    sizeCanvas(personCanvas, vw, vh);
+    const ratio = window.devicePixelRatio || 1;
+    const cw = Math.round(dw * ratio), ch = Math.round(dh * ratio);
+    sizeCanvas(personCanvas, cw, ch);
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const scale = Math.min(cw / vw, ch / vh);
+    const pw = vw * scale, ph = vh * scale;
+    const px = (cw - pw) / 2, py = (ch - ph) / 2;
     const ctx = personCanvas.getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "source-over";
-    ctx.clearRect(0, 0, vw, vh);
-    ctx.drawImage(video, 0, 0, vw, vh);
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.drawImage(video, px, py, pw, ph);
     ctx.globalCompositeOperation = "destination-in";
-    ctx.drawImage(mask, 0, 0, vw, vh);
+    ctx.drawImage(mask, px, py, pw, ph);
     ctx.globalCompositeOperation = "source-over";
     personCanvas.style.display = "";
   }
 
-  function schedule() {
-    if (!api.running) return;
-    if (video && typeof video.requestVideoFrameCallback === "function") {
-      usingRvfc = true;
-      video.requestVideoFrameCallback(onFrame);
-    } else {
-      usingRvfc = false;
-      raf = requestAnimationFrame(onFrame);
-    }
+  // One segmentation per new video frame. Each (re)start begins a new loop number, so a
+  // callback left over from an old loop (or an old <video> Kick replaced) just ends.
+  let loop = 0;
+  function startLoop() {
+    loop++;
+    schedule(loop);
   }
 
-  function onFrame() {
-    raf = 0;
-    if (!api.running) return;
+  function schedule(id) {
+    if (api.running && video) video.requestVideoFrameCallback(() => onFrame(id));
+  }
+
+  function onFrame(id) {
+    if (!api.running || id !== loop) return;
     try { tick(); } catch (e) {
       api.error = e && e.name === "SecurityError"
         ? "映像をキャンバスにコピーできません (CORS)"
         : String(e && e.message || e);
     }
-    schedule();
+    schedule(id);
   }
 
   function tick() {
     if (!video || !personCanvas || !root || !root.isConnected) return;
     if (video.readyState < 2 || !video.videoWidth) return;
-    const now = performance.now();
-    if (!usingRvfc && video.currentTime === lastVideoTime && api.frames > 0) return;
-    lastVideoTime = video.currentTime;
-
-    const vw = video.videoWidth, vh = video.videoHeight;
-    const dw = Math.max(1, Math.round(root.clientWidth) || vw);
-    const dh = Math.max(1, Math.round(root.clientHeight) || vh);
-    paintBackground(dw, dh);
+    const dw = Math.max(1, Math.round(root.clientWidth));
+    const dh = Math.max(1, Math.round(root.clientHeight));
+    if (backgroundChanged(dw, dh)) paintBackground(dw, dh);
 
     if (!segmenter) return;
     ensureWork();
+    const vw = video.videoWidth, vh = video.videoHeight;
     const scale = Math.min(1, SEG_MAX_W / vw);
     const sw = Math.max(2, Math.round(vw * scale));
     const sh = Math.max(2, Math.round(vh * scale));
@@ -265,12 +229,12 @@
     // Probe that the frame is readable; Kick live uses MediaSourceHandle and is same-origin.
     workCtx.getImageData(0, 0, 1, 1);
 
-    let ts = now;
+    let ts = performance.now();
     if (ts <= lastTs) ts = lastTs + 1;
     lastTs = ts;
     const result = segmenter.segmentForVideo(work, ts);
     try {
-      compositePerson(result, vw, vh);
+      compositePerson(result, dw, dh);
       api.frames++;
       api.ready = true;
       api.error = "";
@@ -285,21 +249,15 @@
       api.error = "";
       api.ready = false;
       if (!segmenter) segmenter = await createSegmenter();
+      if (!opts.enabled || !video) return; // turned off while the model was loading
       api.running = true;
       lastTs = -1;
-      lastVideoTime = -1;
-      schedule();
+      startLoop();
     })().catch((e) => {
       api.running = false;
       api.error = String(e && e.message || e);
-      stopLoopOnly();
     }).finally(() => { starting = null; });
     return starting;
-  }
-
-  function stopLoopOnly() {
-    api.running = false;
-    if (raf) { cancelAnimationFrame(raf); raf = 0; }
   }
 
   function hideCanvases() {
@@ -316,7 +274,7 @@
   }
 
   function stop() {
-    stopLoopOnly();
+    api.running = false;
     hideCanvases();
     // Keep the segmenter alive after the first successful init. MediaPipe consumes
     // ModuleFactory on create, and MV3 content scripts cannot eval the loader again.
@@ -325,8 +283,8 @@
     api.ready = false;
     api.frames = 0;
     lastTs = -1;
-    bgImage = null;
-    bgKey = "";
+    painted = null;
+    paintCount++;
   }
 
   function bind(nextRoot) {
@@ -338,6 +296,7 @@
   api.sync = function (next) {
     opts = Object.assign(opts, next || {});
     bind(opts.root);
+    const oldVideo = video;
     video = opts.video || null;
     if (!opts.enabled || !video || !root) {
       if (api.running || segmenter) stop();
@@ -349,6 +308,7 @@
     if (bgCanvas) { bgCanvas.style.pointerEvents = "none"; bgCanvas.style.removeProperty("display"); }
     if (personCanvas) { personCanvas.style.pointerEvents = "none"; personCanvas.style.removeProperty("display"); }
     if (!api.running) start();
+    else if (video !== oldVideo) startLoop(); // Kick replaced the <video>: follow the new one
   };
 
   api.stop = stop;
