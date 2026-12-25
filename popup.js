@@ -5,7 +5,7 @@
     enabled: true, style: "classic", font: "gothic", area: 100, outline: "nico", size: 1, dur: 4, opacity: 1, max: 50,
     emoteMode: "fall", emoteSize: 68, emoteSpeed: 1, physics: "on", pile: 8, fallWords: "", hype: true,
     autoNico: true, tierGate: true, roleColor: true,
-    portrait: false, vbBg: "original", vbDim: 0.18, vbBlur: 0
+    portrait: false, vbBg: "original", vbDim: 0.18, vbBlur: 0, smoothSkin: 0, brightenSkin: 0
   };
   // presets set only the look (and tier gating); keywords and emote settings stay as the user set them
   const STYLE_PRESETS = {
@@ -15,7 +15,7 @@
   };
   const CHECKS = ["enabled", "tierGate", "autoNico", "roleColor", "hype"];
   const SELECTS = ["font", "area", "outline", "emoteMode", "physics"];
-  const RANGES = ["size", "dur", "opacity", "max", "emoteSize", "emoteSpeed", "pile", "vbDim", "vbBlur"];
+  const RANGES = ["size", "dur", "opacity", "max", "emoteSize", "emoteSpeed", "pile", "vbDim", "vbBlur", "smoothSkin", "brightenSkin"];
   const $ = (id) => document.getElementById(id);
   let cur = Object.assign({}, DEFAULTS);
 
@@ -24,7 +24,7 @@
     if (k === "dur" || k === "pile") return v + "秒";
     if (k === "emoteSize") return v + "px";
     if (k === "emoteSpeed") return "×" + v;
-    if (k === "vbDim") return Math.round(v * 100) + "%";
+    if (k === "vbDim" || k === "smoothSkin" || k === "brightenSkin") return Math.round(v * 100) + "%";
     if (k === "vbBlur") return v + "px";
     return String(v);
   }

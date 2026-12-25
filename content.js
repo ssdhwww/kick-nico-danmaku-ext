@@ -22,7 +22,7 @@
     enabled: true, style: "classic", font: "gothic", area: 100, outline: "nico", size: 1, dur: 4, opacity: 1, max: 50,
     emoteMode: "fall", emoteSize: 68, emoteSpeed: 1, physics: "on", pile: 8, fallWords: "", hype: true,
     autoNico: true, tierGate: true, roleColor: true,
-    portrait: false, vbBg: "original", vbDim: 0.18, vbBlur: 0
+    portrait: false, vbBg: "original", vbDim: 0.18, vbBlur: 0, smoothSkin: 0, brightenSkin: 0
   };
   let customBgUrl = "";
   const settings = Object.assign({}, DEFAULTS);
@@ -37,6 +37,8 @@
     settings.pile = clamp(num(settings.pile, 8), 3, 20);
     settings.vbDim = clamp(num(settings.vbDim, 0.18), 0, 0.7);
     settings.vbBlur = clamp(num(settings.vbBlur, 0), 0, 12);
+    settings.smoothSkin = clamp(num(settings.smoothSkin, 0), 0, 1);
+    settings.brightenSkin = clamp(num(settings.brightenSkin, 0), 0, 1);
     if (!["gothic", "mincho", "maru", "mspgothic"].includes(settings.font)) settings.font = "gothic";
     if (!["nico", "edge", "light"].includes(settings.outline)) settings.outline = "nico";
     if (!["fall", "scroll", "off"].includes(settings.emoteMode)) settings.emoteMode = "fall";
@@ -943,7 +945,9 @@
       bg: settings.vbBg,
       dim: settings.vbDim,
       blur: settings.vbBlur,
-      customUrl: customBgUrl
+      customUrl: customBgUrl,
+      smoothSkin: settings.smoothSkin,
+      brightenSkin: settings.brightenSkin
     });
   }
 

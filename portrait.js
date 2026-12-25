@@ -8,6 +8,9 @@
   // The model's per-pixel person confidence jitters from frame to frame, so the cutout
   // flickers. Average it over recent frames before using it as the cutout's opacity.
   const KEEP = 0.6; // share of earlier frames in the average: higher is steadier but trails motion
+  // beauty: skin is blurred by up to this many pixels at segmentation size (640 wide) and brightened by up to 25%
+  const SMOOTH_MAX_PX = 2;
+  const BRIGHTEN_MAX = 0.25;
   const api = {
     running: false,
     ready: false,
@@ -23,13 +26,14 @@
   let personCanvas = null;
   let work = null;
   let workCtx = null;
-  let maskCanvas = null;
-  let maskCtx = null;
-  let average = null;    // per-pixel person confidence averaged over recent frames
+  let personMask = null; // masks: { canvas, ctx, average } (see updateMask)
+  let skinMask = null;
+  let beauty = null;     // the frame with softened, brightened skin
+  let beautyCtx = null;
   let painted = null;   // background settings last painted: { bg, dim, blur, url, w, h }
   let paintCount = 0;   // a newer paint makes an older, still-loading one give up
   let lastTs = -1;
-  let opts = { enabled: false, bg: "original", dim: 0.18, blur: 0, customUrl: "" };
+  let opts = { enabled: false, bg: "original", dim: 0.18, blur: 0, customUrl: "", smoothSkin: 0, brightenSkin: 0 };
 
   function extUrl(path) {
     return chrome.runtime.getURL(path);
@@ -47,7 +51,7 @@
     if (!modelResp.ok) throw new Error("model fetch failed");
     const model = new Uint8Array(await modelResp.arrayBuffer());
     const factory = self.ModuleFactory;
-    // multiclass model: mask 0 is the background, the others are hair, skin, clothes, ...
+    // multiclass model masks: 0 background, 1 hair, 2 body skin, 3 face skin, 4 clothes, 5 others
     const base = { runningMode: "VIDEO", outputCategoryMask: false, outputConfidenceMasks: true };
     try {
       return await KndVision.ImageSegmenter.createFromOptions(fileset, Object.assign({}, base, {
@@ -67,10 +71,17 @@
       work = document.createElement("canvas");
       workCtx = work.getContext("2d", { willReadFrequently: true });
     }
-    if (!maskCanvas) {
-      maskCanvas = document.createElement("canvas");
-      maskCtx = maskCanvas.getContext("2d", { willReadFrequently: true });
+    if (!personMask) {
+      personMask = newMask();
+      skinMask = newMask();
+      beauty = document.createElement("canvas");
+      beautyCtx = beauty.getContext("2d");
     }
+  }
+
+  function newMask() {
+    const canvas = document.createElement("canvas");
+    return { canvas, ctx: canvas.getContext("2d", { willReadFrequently: true }), average: null };
   }
 
   function loadImage(url) {
@@ -95,24 +106,37 @@
     ctx.drawImage(img, dx, dy, dw, dh);
   }
 
-  function maskToAlpha(result) {
-    const masks = result.confidenceMasks;
-    if (!masks || !masks.length) return null;
-    ensureWork();
-    const mask = masks[0];
-    const src = mask.getAsFloat32Array().map(v => 1 - v); // person = not background
-    const w = mask.width, h = mask.height;
-    if (maskCanvas.width !== w || maskCanvas.height !== h || !average) {
-      maskCanvas.width = w; maskCanvas.height = h;
-      average = Float32Array.from(src);
+  // a canvas whose opacity is the per-pixel confidence (0..1), averaged over recent frames
+  function updateMask(mask, values, w, h) {
+    if (mask.canvas.width !== w || mask.canvas.height !== h || !mask.average) {
+      mask.canvas.width = w; mask.canvas.height = h;
+      mask.average = Float32Array.from(values);
     }
-    const img = maskCtx.createImageData(w, h);
-    for (let i = 0, p = 0; i < src.length; i++, p += 4) {
-      average[i] = average[i] * KEEP + src[i] * (1 - KEEP);
-      img.data[p] = 255; img.data[p + 1] = 255; img.data[p + 2] = 255; img.data[p + 3] = average[i] * 255;
+    const img = mask.ctx.createImageData(w, h);
+    for (let i = 0, p = 0; i < values.length; i++, p += 4) {
+      mask.average[i] = mask.average[i] * KEEP + values[i] * (1 - KEEP);
+      img.data[p] = 255; img.data[p + 1] = 255; img.data[p + 2] = 255; img.data[p + 3] = mask.average[i] * 255;
     }
-    maskCtx.putImageData(img, 0, 0);
-    return maskCanvas;
+    mask.ctx.putImageData(img, 0, 0);
+    return mask.canvas;
+  }
+
+  // Softens and brightens skin only (the model's body-skin and face-skin masks),
+  // so eyes, hair and clothes stay sharp. Drawn over the frame at x, y, w × h.
+  function drawBeauty(ctx, masks, x, y, w, h) {
+    const mw = masks[0].width, mh = masks[0].height;
+    const bodySkin = masks[2].getAsFloat32Array(), faceSkin = masks[3].getAsFloat32Array();
+    const skin = updateMask(skinMask, faceSkin.map((v, i) => Math.min(1, v + bodySkin[i])), mw, mh);
+    sizeCanvas(beauty, mw, mh);
+    beautyCtx.globalCompositeOperation = "source-over";
+    beautyCtx.clearRect(0, 0, mw, mh);
+    beautyCtx.filter = "blur(" + SMOOTH_MAX_PX * opts.smoothSkin + "px) brightness(" + (1 + BRIGHTEN_MAX * opts.brightenSkin) +
+      ") saturate(" + (1 - 0.3 * BRIGHTEN_MAX * opts.brightenSkin) + ")";
+    beautyCtx.drawImage(work, 0, 0, mw, mh);
+    beautyCtx.filter = "none";
+    beautyCtx.globalCompositeOperation = "destination-in";
+    beautyCtx.drawImage(skin, 0, 0);
+    ctx.drawImage(beauty, x, y, w, h);
   }
 
   function sizeCanvas(c, w, h) {
@@ -174,9 +198,9 @@
   // The <video> letterboxes its picture inside its box (object-fit: contain), e.g. in
   // fullscreen on a 16:10 screen. Draw the person at that same picture rectangle.
   function compositePerson(result, dw, dh) {
-    if (!personCanvas || !video) return;
-    const mask = maskToAlpha(result);
-    if (!mask) return;
+    const masks = result.confidenceMasks;
+    if (!personCanvas || !video || !masks || masks.length < 4) return;
+    const mask = updateMask(personMask, masks[0].getAsFloat32Array().map(v => 1 - v), masks[0].width, masks[0].height); // person = not background
     const ratio = window.devicePixelRatio || 1;
     const cw = Math.round(dw * ratio), ch = Math.round(dh * ratio);
     sizeCanvas(personCanvas, cw, ch);
@@ -189,6 +213,7 @@
     ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, cw, ch);
     ctx.drawImage(video, px, py, pw, ph);
+    if (opts.smoothSkin > 0 || opts.brightenSkin > 0) drawBeauty(ctx, masks, px, py, pw, ph);
     ctx.globalCompositeOperation = "destination-in";
     ctx.drawImage(mask, px, py, pw, ph);
     ctx.globalCompositeOperation = "source-over";
@@ -290,7 +315,7 @@
     api.frames = 0;
     lastTs = -1;
     painted = null;
-    average = null;
+    if (personMask) personMask.average = skinMask.average = null;
     paintCount++;
   }
 
